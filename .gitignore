@@ -1,0 +1,14 @@
+# Runtime data (created next to the app by get_app_dir() in dev)
+financas.db
+financas.log
+financas.log.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.hypothesis/
+
+# Virtual environment
+.venv/

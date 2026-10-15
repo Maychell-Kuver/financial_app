@@ -1,0 +1,159 @@
+"""Pure conversions between core.domain dataclasses and db.models ORM objects.
+
+This is the single conversion boundary: dates become ISO strings and back,
+and nothing here holds state or touches a Session. Keeping the mapping in one
+place avoids spreading isoformat()/fromisoformat() calls across repositories.
+"""
+
+from datetime import date
+
+from core.domain import Card, Expense, Installment, Payment
+
+from db import models
+
+
+def date_to_iso(value: date) -> str:
+    """Return the ISO 'YYYY-MM-DD' string for a date.
+
+    Example:
+        >>> date_to_iso(date(2026, 10, 10))
+        '2026-10-10'
+    """
+    if not isinstance(value, date):
+        raise ValueError(
+            f"expected a date object, got {value!r} ({type(value).__name__})"
+        )
+    return value.isoformat()
+
+
+def iso_to_date(value: str) -> date:
+    """Parse an ISO 'YYYY-MM-DD' string into a date.
+
+    Example:
+        >>> iso_to_date('2026-10-10')
+        datetime.date(2026, 10, 10)
+    """
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"invalid ISO date string {value!r}; expected 'YYYY-MM-DD'"
+        ) from exc
+
+
+# --- Card -----------------------------------------------------------------
+
+
+def card_to_model(card: Card) -> models.Card:
+    return models.Card(
+        id=card.id,
+        payment_method_id=card.payment_method_id,
+        nickname=card.nickname,
+        bank=card.bank,
+        closing_day=card.closing_day,
+        due_day=card.due_day,
+    )
+
+
+def model_to_card(model: models.Card) -> Card:
+    return Card(
+        id=model.id,
+        payment_method_id=model.payment_method_id,
+        nickname=model.nickname,
+        bank=model.bank,
+        closing_day=model.closing_day,
+        due_day=model.due_day,
+    )
+
+
+# --- Expense --------------------------------------------------------------
+
+
+def expense_to_model(expense: Expense) -> models.Expense:
+    purchase = (
+        date_to_iso(expense.purchase_date)
+        if expense.purchase_date is not None
+        else None
+    )
+    return models.Expense(
+        id=expense.id,
+        group_id=expense.group_id,
+        name=expense.name,
+        total_amount=expense.total_amount,
+        purchase_date=purchase,
+        ref_month=expense.ref_month,
+        ref_year=expense.ref_year,
+        person_id=expense.person_id,
+        debtor_id=expense.debtor_id,
+        category_id=expense.category_id,
+        payment_method_id=expense.payment_method_id,
+        modality=expense.modality,
+        total_installments=expense.total_installments,
+    )
+
+
+def model_to_expense(model: models.Expense) -> Expense:
+    purchase = (
+        iso_to_date(model.purchase_date)
+        if model.purchase_date is not None
+        else None
+    )
+    return Expense(
+        id=model.id,
+        group_id=model.group_id,
+        name=model.name,
+        total_amount=model.total_amount,
+        purchase_date=purchase,
+        ref_month=model.ref_month,
+        ref_year=model.ref_year,
+        person_id=model.person_id,
+        debtor_id=model.debtor_id,
+        category_id=model.category_id,
+        payment_method_id=model.payment_method_id,
+        modality=model.modality,
+        total_installments=model.total_installments,
+    )
+
+
+# --- Installment ----------------------------------------------------------
+
+
+def installment_to_model(installment: Installment) -> models.Installment:
+    return models.Installment(
+        id=installment.id,
+        expense_id=installment.expense_id,
+        number=installment.number,
+        amount=installment.amount,
+        due_date=date_to_iso(installment.due_date),
+    )
+
+
+def model_to_installment(model: models.Installment) -> Installment:
+    return Installment(
+        id=model.id,
+        expense_id=model.expense_id,
+        number=model.number,
+        amount=model.amount,
+        due_date=iso_to_date(model.due_date),
+    )
+
+
+# --- Payment --------------------------------------------------------------
+
+
+def payment_to_model(payment: Payment) -> models.Payment:
+    return models.Payment(
+        id=payment.id,
+        installment_id=payment.installment_id,
+        date=date_to_iso(payment.date),
+        amount=payment.amount,
+    )
+
+
+def model_to_payment(model: models.Payment) -> Payment:
+    return Payment(
+        id=model.id,
+        installment_id=model.installment_id,
+        date=iso_to_date(model.date),
+        amount=model.amount,
+    )

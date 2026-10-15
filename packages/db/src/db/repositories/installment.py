@@ -1,0 +1,36 @@
+"""InstallmentRepository — persistence for installments with ISO date mapping."""
+
+from sqlalchemy.orm import Session
+
+from core.domain import Installment
+
+from db.models import Installment as InstallmentModel
+from db.repositories._mappers import installment_to_model, model_to_installment
+
+
+class InstallmentRepository:
+    """CRUD and per-expense listing for installments."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, installment: Installment) -> Installment:
+        """Insert an installment (ISO due_date) and return it with its id."""
+        model = installment_to_model(installment)
+        self._session.add(model)
+        self._session.flush()
+        return model_to_installment(model)
+
+    def get(self, installment_id: int) -> Installment | None:
+        """Return the domain Installment (due_date as date), or None."""
+        model = self._session.get(InstallmentModel, installment_id)
+        return model_to_installment(model) if model is not None else None
+
+    def list_by_expense(self, expense_id: int) -> list[Installment]:
+        """Return every installment belonging to the given expense."""
+        rows = (
+            self._session.query(InstallmentModel)
+            .filter(InstallmentModel.expense_id == expense_id)
+            .all()
+        )
+        return [model_to_installment(row) for row in rows]

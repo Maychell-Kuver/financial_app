@@ -1,0 +1,324 @@
+# Documentação — Banco de Dados `financas.db`
+
+## 1. Visão geral
+
+| Item | Valor |
+|---|---|
+| Motor | SQLite |
+| ORM | SQLAlchemy 2.0 (declarativo tipado, `Mapped[...]`) |
+| Migrações | Alembic (`upgrade head` rodado no startup do app) |
+| Arquivo | `financas.db` (mesma pasta do `.exe`) |
+| Criptografia | Não aplicável — banco local sem senha |
+| Convenção de nomes | Tabelas e colunas em **inglês** (snake_case) |
+| Convenção de moeda | Valores em **centavos** (INTEGER) — `R$ 42,50` = `4250` |
+| Convenção de datas | ISO 8601 — `YYYY-MM-DD` |
+| Integridade referencial | `PRAGMA foreign_keys = ON` em toda conexão |
+
+## 2. Modelo relacional
+
+```
+payment_method 1──────────────────────────────* expense
+     │                                              │
+     │ 1                                            │* (grupo_id)
+     └── 1 card                        person ──────┘
+                                       (pessoa_id / devedor_id)
+
+expense 1──── * installment 1──── * payment
+                       │
+              category ──────┘ (categoria_id)
+```
+
+- **expense** referencia `payment_method`, `category` e `person` por FK obrigatória.
+- **card** é um subtipo de `payment_method` (1:1 via FK UNIQUE) — colunas específicas de cartão nunca vão para `payment_method`.
+- **installment** pertence a um `expense`; **payment** pertence a um `installment` (pagamentos parciais = múltiplas linhas).
+- `group_id` em `expense` agrupa gastos irmãos gerados por uma divisão entre N pessoas.
+
+## 3. DDL completo
+
+```sql
+PRAGMA foreign_keys = ON;
+
+-- ============================================================
+-- Table: person (pessoa)
+-- Pessoas envolvidas nos gastos (responsável ou devedor).
+-- ============================================================
+CREATE TABLE person (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT    NOT NULL UNIQUE   -- nome da pessoa
+);
+
+-- ============================================================
+-- Table: category (categoria)
+-- Categorias de gasto. requires_debtor sinaliza que a categoria
+-- exige um devedor — a UI exibe o campo e o modelo valida.
+-- ============================================================
+CREATE TABLE category (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT    NOT NULL UNIQUE,
+    requires_debtor  INTEGER NOT NULL DEFAULT 0  -- 1 = exige devedor
+);
+
+-- ============================================================
+-- Table: payment_method (forma de pagamento)
+-- Tipo: 'cash' | 'pix' | 'boleto' | 'card'
+-- ============================================================
+CREATE TABLE payment_method (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT    NOT NULL UNIQUE,
+    type TEXT    NOT NULL CHECK (type IN ('cash', 'pix', 'boleto', 'card'))
+);
+
+-- ============================================================
+-- Table: card (cartão)
+-- Subtipo 1:1 de payment_method. Uma linha por cartão físico.
+-- Colunas de fechamento e vencimento NUNCA vão para payment_method.
+-- ============================================================
+CREATE TABLE card (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_method_id  INTEGER NOT NULL UNIQUE REFERENCES payment_method(id),
+    nickname           TEXT    NOT NULL,   -- apelido do cartão (ex.: "Nubank")
+    bank               TEXT    NOT NULL,   -- banco emissor
+    closing_day        INTEGER NOT NULL,   -- dia de fechamento da fatura
+    due_day            INTEGER NOT NULL    -- dia de vencimento da fatura
+);
+
+-- ============================================================
+-- Table: expense (gasto)
+-- Registro central: cada compra ou conta lançada.
+-- valor_total armazena o valor DA PARTE (em divisões entre N pessoas).
+-- ============================================================
+CREATE TABLE expense (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id           INTEGER,            -- gastos irmãos da mesma compra dividida
+    name               TEXT    NOT NULL,   -- nome do gasto ('Mercado', 'Luz'...)
+    total_amount       INTEGER NOT NULL,   -- valor da parte, em centavos
+    purchase_date      TEXT,              -- data de compra (ISO, opcional)
+    ref_month          INTEGER NOT NULL CHECK (ref_month BETWEEN 1 AND 12),
+    ref_year           INTEGER NOT NULL,
+    person_id          INTEGER NOT NULL REFERENCES person(id),      -- responsável pelo lançamento
+    debtor_id          INTEGER          REFERENCES person(id),      -- NULL = parte da própria pessoa
+    category_id        INTEGER NOT NULL REFERENCES category(id),
+    payment_method_id  INTEGER NOT NULL REFERENCES payment_method(id),
+    modality           TEXT    CHECK (modality IN ('credit', 'debit')), -- NULL para não-cartão
+    total_installments INTEGER NOT NULL DEFAULT 1  -- 1 = à vista
+);
+
+-- ============================================================
+-- Table: installment (parcela)
+-- Uma linha por parcela de um expense.
+-- ============================================================
+CREATE TABLE installment (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_id INTEGER NOT NULL REFERENCES expense(id),
+    number     INTEGER NOT NULL,   -- número da parcela (1, 2, ..., N)
+    amount     INTEGER NOT NULL,   -- valor em centavos
+    due_date   TEXT    NOT NULL    -- vencimento ISO (YYYY-MM-DD)
+);
+
+-- ============================================================
+-- Table: payment (pagamento)
+-- N pagamentos por installment permitem pagamentos parciais.
+-- Installment considerado quitado quando SUM(payment.amount) >= installment.amount.
+-- ============================================================
+CREATE TABLE payment (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    installment_id  INTEGER NOT NULL REFERENCES installment(id),
+    date            TEXT    NOT NULL,   -- data do pagamento (ISO)
+    amount          INTEGER NOT NULL    -- valor pago em centavos
+);
+
+-- ============================================================
+-- Indexes
+-- ============================================================
+CREATE INDEX idx_expense_period        ON expense     (ref_year, ref_month);
+CREATE INDEX idx_expense_person        ON expense     (person_id);
+CREATE INDEX idx_expense_debtor        ON expense     (debtor_id);
+CREATE INDEX idx_expense_group         ON expense     (group_id);
+CREATE INDEX idx_installment_expense   ON installment (expense_id);
+CREATE INDEX idx_installment_due       ON installment (due_date);
+CREATE INDEX idx_payment_installment   ON payment     (installment_id);
+```
+
+## 4. Dicionário de dados
+
+### 4.1 `person` (pessoa)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `name` | TEXT | NOT NULL, UNIQUE | Nome da pessoa |
+
+### 4.2 `category` (categoria)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `name` | TEXT | NOT NULL, UNIQUE | Nome da categoria |
+| `requires_debtor` | INTEGER | NOT NULL, DEFAULT 0 | **1** = categoria que exige devedor; a UI exibe o campo `debtor_id` e o model valida. **0** = campo oculto, `debtor_id` fica NULL |
+
+### 4.3 `payment_method` (forma de pagamento)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `name` | TEXT | NOT NULL, UNIQUE | Nome da forma de pagamento |
+| `type` | TEXT | CHECK ∈ {cash, pix, boleto, card} | Tipo: `cash` = dinheiro, `pix`, `boleto`, `card` = cartão |
+
+### 4.4 `card` (cartão)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `payment_method_id` | INTEGER | FK → payment_method, UNIQUE | Vínculo 1:1 com `payment_method` |
+| `nickname` | TEXT | NOT NULL | Apelido do cartão (ex.: "Nubank") |
+| `bank` | TEXT | NOT NULL | Banco emissor |
+| `closing_day` | INTEGER | NOT NULL | Dia de fechamento da fatura |
+| `due_day` | INTEGER | NOT NULL | Dia de vencimento da fatura |
+
+### 4.5 `expense` (gasto)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `group_id` | INTEGER | NULL permitido | Liga gastos irmãos de uma mesma compra dividida |
+| `name` | TEXT | NOT NULL | Nome do gasto |
+| `total_amount` | INTEGER | NOT NULL | Valor da parte, em **centavos** |
+| `purchase_date` | TEXT | ISO, opcional | Data em que a compra foi feita |
+| `ref_month` | INTEGER | NOT NULL, 1–12 | Mês de competência (informado pelo usuário) |
+| `ref_year` | INTEGER | NOT NULL | Ano de competência (informado pelo usuário) |
+| `person_id` | INTEGER | FK → person | Responsável pelo lançamento / dono do cartão |
+| `debtor_id` | INTEGER | FK → person, NULL | Quem deve; NULL = parte da própria pessoa |
+| `category_id` | INTEGER | FK → category | Categoria do gasto |
+| `payment_method_id` | INTEGER | FK → payment_method | Forma de pagamento usada |
+| `modality` | TEXT | CHECK ∈ {credit, debit}, NULL | `credit` ou `debit` para cartão; NULL para demais |
+| `total_installments` | INTEGER | NOT NULL, DEFAULT 1 | Total de parcelas (1 = à vista) |
+
+### 4.6 `installment` (parcela)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `expense_id` | INTEGER | FK → expense | Gasto ao qual pertence |
+| `number` | INTEGER | NOT NULL | Número da parcela (1, 2, …, N) |
+| `amount` | INTEGER | NOT NULL | Valor da parcela em centavos |
+| `due_date` | TEXT | NOT NULL, ISO | Data de vencimento (YYYY-MM-DD) |
+
+### 4.7 `payment` (pagamento)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `installment_id` | INTEGER | FK → installment | Parcela à qual o pagamento se aplica |
+| `date` | TEXT | NOT NULL, ISO | Data do pagamento |
+| `amount` | INTEGER | NOT NULL | Valor pago em centavos |
+
+## 5. Regras de negócio
+
+1. **Installment quitado** = `SUM(payment.amount WHERE installment_id = X) >= installment.amount`.
+   Pagamentos parciais são suportados — múltiplas linhas em `payment` por `installment`.
+2. **Debtor** (`debtor_id`) só é preenchido quando `category.requires_debtor = 1`.
+   A UI exibe/oculta o campo conforme a categoria selecionada.
+3. **Valores sempre em centavos** — conversão para reais apenas na exibição (`amount / 100.0`).
+4. **ref_month / ref_year** representam o mês de competência informado pelo usuário,
+   independente do `due_date` da parcela.
+5. **Renomear** `person` / `category` / `payment_method` não afeta o histórico — vínculos por `id`.
+6. **Exclusão** é DELETE físico, sempre com confirmação na UI.
+7. **Modalidade no gasto** (`expense.modality`), não na forma de pagamento: o mesmo cartão
+   pode ser usado em crédito e débito no mesmo dia sem duplicar cadastro em `payment_method`.
+8. **Padrão supertipo/subtipo**: `card` liga 1:1 a `payment_method` via FK `UNIQUE`.
+   Colunas de fechamento e vencimento ficam exclusivamente em `card`.
+9. **Divisão entre N pessoas** gera gastos irmãos com o mesmo `group_id`:
+   - Parte da responsável → `debtor_id = NULL`
+   - Parte de cada devedor → `debtor_id` preenchido
+   - Divisão desigual é permitida; as partes devem somar o total da compra.
+   - O resto inteiro da divisão (ex.: 500 ÷ 3 = 1 centavo) vai para a primeira parte.
+
+## 6. Regras de vencimento dos installments
+
+- **Banco grava ISO (YYYY-MM-DD); UI exibe DD/MM/YYYY.**
+- **Cartão crédito**: vencimento calculado a partir de `card.due_day` sobre o mês de
+  referência do gasto. Ex.: `due_day = 10`, gasto de set/2026 → 10/10/2026; gasto de
+  dez/2026 → 10/01/2027 (rolamento de ano).
+- **Primeira parcela de compra parcelada**: vence no mês **seguinte** ao de referência.
+  Ex.: compra set/2026, 12x, `due_day = 10` → parcela 1 em 10/10/2026, parcela 12 em 10/09/2027.
+- **Boleto**: vencimento informado manualmente pelo usuário.
+- **Pix / dinheiro / débito**: vencimento = `purchase_date`; se ausente, o usuário informa.
+
+## 7. Consultas de referência
+
+```sql
+-- Gastos em aberto do mês (installments sem pagamento suficiente)
+SELECT e.name,
+       i.due_date,
+       i.amount / 100.0 AS amount_rs,
+       p.name AS person
+FROM expense e
+JOIN installment i   ON i.expense_id = e.id
+JOIN person p        ON p.id = e.person_id
+LEFT JOIN payment pg ON pg.installment_id = i.id
+WHERE e.ref_year = 2026 AND e.ref_month = 10
+GROUP BY i.id
+HAVING COALESCE(SUM(pg.amount), 0) < i.amount
+ORDER BY i.due_date;
+
+-- Quanto cada devedor deve (todas as installments em aberto)
+SELECT p.name AS debtor,
+       SUM(i.amount - COALESCE(pg_sum.total_paid, 0)) / 100.0 AS balance_rs
+FROM expense e
+JOIN person p ON p.id = e.debtor_id
+JOIN installment i ON i.expense_id = e.id
+LEFT JOIN (
+    SELECT installment_id, SUM(amount) AS total_paid FROM payment GROUP BY installment_id
+) pg_sum ON pg_sum.installment_id = i.id
+WHERE e.debtor_id IS NOT NULL
+GROUP BY e.debtor_id
+HAVING balance_rs > 0;
+
+-- Listagem agrupada por grupo de compra dividida (para exibição por cartão)
+SELECT e.group_id,
+       MIN(e.name)            AS name,
+       SUM(e.total_amount) / 100.0 AS total_rs,
+       GROUP_CONCAT(
+           CASE WHEN e.debtor_id IS NULL
+                THEN p.name || ' (própria)'
+                ELSE pd.name || ': ' || printf('%.2f', e.total_amount / 100.0)
+           END, ' | '
+       ) AS split_detail
+FROM expense e
+JOIN person p  ON p.id  = e.person_id
+LEFT JOIN person pd ON pd.id = e.debtor_id
+WHERE e.payment_method_id = :card_id
+  AND e.ref_year = :year AND e.ref_month = :month
+GROUP BY e.group_id;
+
+-- Categorias que exigem devedor (para a UI decidir o formulário)
+SELECT id, name FROM category WHERE requires_debtor = 1;
+```
+
+## 8. Dados iniciais sugeridos (seed)
+
+```sql
+INSERT INTO payment_method (name, type) VALUES
+    ('Dinheiro', 'cash'),
+    ('Pix',      'pix'),
+    ('Boleto',   'boleto');
+
+INSERT INTO category (name, requires_debtor) VALUES
+    ('Mercado',      0),
+    ('Contas fixas', 0),
+    ('Lazer',        0),
+    ('Saúde',        0),
+    ('Devem',        1);
+
+INSERT INTO person (name) VALUES ('Sueli');
+```
+
+> Cartões são cadastrados pelo usuário via UI (insert em `payment_method` + `card`).
+
+## 9. Observações de implementação
+
+- **Acesso ao banco**: SQLAlchemy 2.0 declarativo tipado (`Mapped[...]`). Um arquivo por modelo em `packages/db/src/db/models/`.
+- **Migrações**: Alembic. `upgrade head` é chamado programaticamente no startup via `packages/desktop/src/desktop/main.py`. Nunca editar o schema manualmente fora de uma migration.
+- **Caminho do banco**: usar `Path(sys.executable).parent` para localizar `financas.db` junto ao `.exe`. A função `get_app_dir()` no bootstrap é a única responsável por esse cálculo.
+- **Backup**: o banco é um arquivo único — uma cópia do `financas.db` com o app fechado já serve. Manter fora de pastas sincronizadas (OneDrive, rede) para evitar corrupção e exposição.
+- **Mensagens de erro**: exceções do banco vêm em inglês — traduzir no tratamento de exceção da UI para a usuária final.

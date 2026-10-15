@@ -1,0 +1,6 @@
+[tool.uv.workspace]
+members = ["packages/core", "packages/db", "apps/desktop"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["packages/core/src", "packages/db/src", "apps/desktop/src"]
