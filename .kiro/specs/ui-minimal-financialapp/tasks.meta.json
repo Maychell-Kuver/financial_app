@@ -1,0 +1,326 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Esqueleto do pacote `ui` e wiring no workspace": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023081
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093031597
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093558106
+      }
+    ],
+    "2. (RED→GREEN) Módulo de formatação `ui/formatting.py`": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023206
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093565455
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093879628
+      }
+    ],
+    "3. (RED→GREEN) Read helpers aditivos no pacote `db`": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023297
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093883199
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094218297
+      }
+    ],
+    "4. (RED→GREEN) DTOs de leitura `ui/dto.py`": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023397
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094221786
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094458610
+      }
+    ],
+    "5. (RED→GREEN) `ReferenceDataViewModel`": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023473
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094462004
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094631700
+      }
+    ],
+    "6. (RED→GREEN) Visibilidade dinâmica de campos": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023531
+      },
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792094635178
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792096539044
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792096653753
+      }
+    ],
+    "7. (RED→GREEN) Preview de parcelas": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023598
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792096657207
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792096930802
+      }
+    ],
+    "8. (RED→GREEN) Validação de rascunho de gasto": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023663
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792096934048
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097138944
+      }
+    ],
+    "9. (RED→GREEN) Unit of Work transacional": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023728
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097142264
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097308607
+      }
+    ],
+    "10. (RED→GREEN) `save` sem split (persistência atômica)": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023784
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097313673
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097561110
+      }
+    ],
+    "11. (RED→GREEN) `save` com split (gastos irmãos)": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023844
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792097564596
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098200811
+      }
+    ],
+    "12. (RED→GREEN) Rollback em falha de persistência": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023900
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098204569
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098520258
+      }
+    ],
+    "13. (RED→GREEN) Mapeamento e listagem dos gastos do mês": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093023961
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098523930
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098812304
+      }
+    ],
+    "14. (RED→GREEN) Teste de isolamento dos viewmodels": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093024027
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792098815807
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792099134279
+      }
+    ],
+    "15. Checkpoint — suíte inteira verde": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093024144
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792099138490
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792099141950
+      }
+    ],
+    "16. Views Qt — widgets e janela master-detail": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093024199
+      },
+      {
+        "executionId": "e16b16ca-d1f3-4969-9686-c1a8f56290b2",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792099148757
+      },
+      {
+        "executionId": "1efba820-bfc9-4901-8312-03b606c2973d",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792108232932
+      },
+      {
+        "executionId": "1efba820-bfc9-4901-8312-03b606c2973d",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792108821579
+      }
+    ],
+    "17. Integração com `apps/desktop`": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093024262
+      },
+      {
+        "executionId": "1efba820-bfc9-4901-8312-03b606c2973d",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792108825751
+      },
+      {
+        "executionId": "ec0bf725-0002-4b64-886d-fa3a038315e1",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792176994578
+      },
+      {
+        "executionId": "ec0bf725-0002-4b64-886d-fa3a038315e1",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792177322741
+      }
+    ],
+    "18. Checkpoint final e versionamento": [
+      {
+        "executionId": "3abd986e-6ade-4c70-b123-df83ada3081c",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792093024323
+      },
+      {
+        "executionId": "ec0bf725-0002-4b64-886d-fa3a038315e1",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792177336012
+      },
+      {
+        "executionId": "ec0bf725-0002-4b64-886d-fa3a038315e1",
+        "chatSessionId": "sess_3244eb04-61cd-429f-a1c9-6ca7dd132bf3",
+        "timestamp": 1792177550719
+      }
+    ]
+  }
+}

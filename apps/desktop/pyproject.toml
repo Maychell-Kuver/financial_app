@@ -4,11 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "desktop"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.13"
 dependencies = [
     "core",
     "db",
+    "ui",
     "PySide6>=6.7",
 ]
 
@@ -21,6 +22,7 @@ packages = ["src/desktop"]
 [tool.uv.sources]
 core = { workspace = true }
 db = { workspace = true }
+ui = { workspace = true }
 
 [project.optional-dependencies]
 dev = [

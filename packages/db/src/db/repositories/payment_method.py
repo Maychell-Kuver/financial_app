@@ -26,3 +26,18 @@ class PaymentMethodRepository:
         self._session.add(method)
         self._session.flush()
         return method.id
+
+    def list_all(self) -> list[tuple[int, str, str]]:
+        """Return every payment method as (id, name, type) for dropdowns.
+
+        type is one of 'cash' | 'pix' | 'boleto' | 'card'. Empty table yields
+        `[]`, never None.
+
+        Example:
+            >>> PaymentMethodRepository(session).list_all()
+            [(1, 'Nubank', 'card')]
+        """
+        return [
+            (m.id, m.name, m.type)
+            for m in self._session.query(PaymentMethod).all()
+        ]

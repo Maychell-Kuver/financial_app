@@ -39,6 +39,7 @@ class _StartupSpy:
         self.calls: list[str] = []
         self.window = _FakeWindow()
         self.app = None
+        self.injected_session_factory = None
 
     def configure_logging(self) -> None:
         self.calls.append("configure_logging")
@@ -51,8 +52,15 @@ class _StartupSpy:
         self.app = _FakeApp(argv)
         return self.app
 
-    def make_window(self) -> _FakeWindow:
+    def make_window(self, session_factory) -> _FakeWindow:
+        """Stand in for ui.windows.MainWindow, capturing the injected factory.
+
+        The real MainWindow takes an injected ``session_factory`` keyword so
+        tests can bind it to a migrated engine; the fake records it so we can
+        assert desktop.main wires one up from db.session.
+        """
         self.calls.append("make_window")
+        self.injected_session_factory = session_factory
         return self.window
 
 
@@ -94,6 +102,29 @@ def test_main_window_is_shown(spy: _StartupSpy) -> None:
     main()
 
     assert spy.window.shown is True
+
+
+def test_main_window_uses_the_ui_window() -> None:
+    """desktop.main must drive the real ui.windows.MainWindow, not a placeholder.
+
+    Inspects the unpatched module (no ``spy`` fixture, which would replace
+    MainWindow) to prove the import points at ui.windows.
+    """
+    from ui.windows import MainWindow as UiMainWindow
+
+    assert main_module.MainWindow is UiMainWindow
+
+
+def test_main_injects_a_callable_session_factory(spy: _StartupSpy) -> None:
+    """main() builds a db.session factory and injects it into the window.
+
+    A factory is a callable that yields a Session; here we only assert one was
+    injected and that it is callable, so the window is bound to a real database.
+    """
+    main()
+
+    assert spy.injected_session_factory is not None
+    assert callable(spy.injected_session_factory)
 
 
 def test_main_returns_the_event_loop_exit_code(

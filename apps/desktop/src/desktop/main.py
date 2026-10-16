@@ -5,6 +5,9 @@ Startup order matters:
     2. bootstrap_database — migrate and seed before the UI reads anything;
     3. QApplication + MainWindow + event loop.
 
+The window is ``ui.windows.MainWindow``; we build the ``db.session`` factory
+here and inject it so the app and its tests share one wiring point.
+
 `main()` returns the Qt event loop's exit code so the process exits with it.
 """
 
@@ -12,12 +15,19 @@ import logging
 import sys
 
 from PySide6.QtWidgets import QApplication
+from sqlalchemy.orm import Session, sessionmaker
 
+from db.session import create_db_engine, create_session_factory
 from desktop.bootstrap import bootstrap_database
 from desktop.logging_setup import configure_logging
-from desktop.window import MainWindow
+from ui.windows import MainWindow
 
 _logger = logging.getLogger(__name__)
+
+
+def _build_session_factory() -> sessionmaker[Session]:
+    """Build the production session factory from the app database."""
+    return create_session_factory(create_db_engine())
 
 
 def main() -> int:
@@ -34,7 +44,7 @@ def main() -> int:
     bootstrap_database()
 
     app = QApplication(sys.argv)
-    window = MainWindow()
+    window = MainWindow(session_factory=_build_session_factory())
     window.show()
     return app.exec()
 

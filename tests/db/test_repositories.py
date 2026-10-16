@@ -305,3 +305,122 @@ def test_payment_list_by_installment(session: Session) -> None:
     payments = repo.list_by_installment(installment.id)
     assert len(payments) == 1
     assert payments[0].amount == 10_000
+
+
+# --- Read helpers aditivos (Requirement 3) --------------------------------
+#
+# TDD red phase: these assert the shape and content of the new, additive read
+# helpers used to populate the UI dropdowns. They must not change the existing
+# method signatures (e.g. PersonRepository.list_all stays list[str]).
+
+
+def _seed_card(
+    session: Session,
+    *,
+    pm_name: str = "Nubank",
+    nickname: str = "Nubank Roxinho",
+    due_day: int = 10,
+) -> tuple[int, int]:
+    """Seed a card payment method plus its card; return (pm_id, card_id)."""
+    pm_id = _seed_card_method(session, name=pm_name)
+    card = CardRepository(session).add(
+        Card(
+            payment_method_id=pm_id,
+            nickname=nickname,
+            bank="Nubank",
+            closing_day=3,
+            due_day=due_day,
+        )
+    )
+    return pm_id, card.id
+
+
+# --- PersonRepository.list_with_ids ---------------------------------------
+
+
+def test_person_list_with_ids_returns_id_name_pairs(session: Session) -> None:
+    repo = PersonRepository(session)
+    sueli = repo.add(name="Sueli")
+    pai = repo.add(name="Pai")
+    assert set(repo.list_with_ids()) == {(sueli, "Sueli"), (pai, "Pai")}
+
+
+def test_person_list_with_ids_empty_returns_empty_list(session: Session) -> None:
+    assert PersonRepository(session).list_with_ids() == []
+
+
+def test_person_list_all_still_returns_names_only(session: Session) -> None:
+    """The additive helper must leave the existing list_all signature intact."""
+    repo = PersonRepository(session)
+    repo.add(name="Sueli")
+    assert repo.list_all() == ["Sueli"]
+
+
+# --- CategoryRepository.list_all ------------------------------------------
+
+
+def test_category_list_all_returns_id_name_requires_debtor(session: Session) -> None:
+    repo = CategoryRepository(session)
+    mercado = repo.add(name="Mercado", requires_debtor=False)
+    devem = repo.add(name="Devem", requires_debtor=True)
+    assert set(repo.list_all()) == {
+        (mercado, "Mercado", False),
+        (devem, "Devem", True),
+    }
+
+
+def test_category_list_all_requires_debtor_is_bool(session: Session) -> None:
+    repo = CategoryRepository(session)
+    repo.add(name="Devem", requires_debtor=True)
+    (_id, _name, requires_debtor), = repo.list_all()
+    assert requires_debtor is True
+
+
+def test_category_list_all_empty_returns_empty_list(session: Session) -> None:
+    assert CategoryRepository(session).list_all() == []
+
+
+# --- PaymentMethodRepository.list_all -------------------------------------
+
+
+def test_payment_method_list_all_returns_id_name_type(session: Session) -> None:
+    repo = PaymentMethodRepository(session)
+    cash = repo.add(name="Dinheiro", type="cash")
+    card = repo.add(name="Nubank", type="card")
+    assert set(repo.list_all()) == {
+        (cash, "Dinheiro", "cash"),
+        (card, "Nubank", "card"),
+    }
+
+
+def test_payment_method_list_all_empty_returns_empty_list(session: Session) -> None:
+    assert PaymentMethodRepository(session).list_all() == []
+
+
+# --- CardRepository.list_all ----------------------------------------------
+
+
+def test_card_list_all_returns_id_nickname_pm_id_due_day(session: Session) -> None:
+    pm_id, card_id = _seed_card(session, nickname="Nubank Roxinho", due_day=10)
+    rows = CardRepository(session).list_all()
+    assert rows == [(card_id, "Nubank Roxinho", pm_id, 10)]
+
+
+def test_card_list_all_empty_returns_empty_list(session: Session) -> None:
+    assert CardRepository(session).list_all() == []
+
+
+# --- CardRepository.get_by_payment_method ---------------------------------
+
+
+def test_card_get_by_payment_method_returns_matching_card(session: Session) -> None:
+    pm_id, card_id = _seed_card(session, due_day=15)
+    card = CardRepository(session).get_by_payment_method(pm_id)
+    assert card is not None
+    assert card.id == card_id
+    assert card.payment_method_id == pm_id
+    assert card.due_day == 15
+
+
+def test_card_get_by_payment_method_missing_returns_none(session: Session) -> None:
+    assert CardRepository(session).get_by_payment_method(999) is None

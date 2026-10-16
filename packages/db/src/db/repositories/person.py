@@ -35,3 +35,16 @@ class PersonRepository:
     def list_all(self) -> list[str]:
         """Return the name of every persisted person."""
         return [p.name for p in self._session.query(Person).all()]
+
+    def list_with_ids(self) -> list[tuple[int, str]]:
+        """Return every person as an (id, name) pair for UI dropdowns.
+
+        Additive to `list_all`: the form needs the id to persist a selection,
+        while callers that only display names keep using `list_all`. Empty
+        table yields `[]`, never None.
+
+        Example:
+            >>> PersonRepository(session).list_with_ids()
+            [(1, 'Sueli')]
+        """
+        return [(p.id, p.name) for p in self._session.query(Person).all()]

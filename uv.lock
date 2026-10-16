@@ -7,6 +7,7 @@ members = [
     "core",
     "db",
     "desktop",
+    "ui",
 ]
 
 [[package]]
@@ -52,7 +53,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "db"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/db" }
 dependencies = [
     { name = "alembic" },
@@ -76,12 +77,13 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "desktop"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "apps/desktop" }
 dependencies = [
     { name = "core" },
     { name = "db" },
     { name = "pyside6" },
+    { name = "ui" },
 ]
 
 [package.optional-dependencies]
@@ -95,6 +97,7 @@ requires-dist = [
     { name = "db", editable = "packages/db" },
     { name = "pyside6", specifier = ">=6.7" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "ui", editable = "packages/ui" },
 ]
 provides-extras = ["dev"]
 
@@ -498,3 +501,27 @@ sdist = { url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8", size = 45571, upload-time = "2026-07-02T08:40:04.659Z" },
 ]
+
+[[package]]
+name = "ui"
+version = "0.4.1"
+source = { editable = "packages/ui" }
+dependencies = [
+    { name = "core" },
+    { name = "db" },
+    { name = "pyside6" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "core", editable = "packages/core" },
+    { name = "db", editable = "packages/db" },
+    { name = "pyside6", specifier = ">=6.7" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+]
+provides-extras = ["dev"]

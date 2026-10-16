@@ -33,3 +33,18 @@ class CategoryRepository:
         if category is None:
             return False
         return category.requires_debtor == 1
+
+    def list_all(self) -> list[tuple[int, str, bool]]:
+        """Return every category as (id, name, requires_debtor) for dropdowns.
+
+        requires_debtor is translated from the stored INTEGER 1/0 to a Python
+        bool, matching the `requires_debtor` getter. Empty table yields `[]`.
+
+        Example:
+            >>> CategoryRepository(session).list_all()
+            [(1, 'Mercado', False)]
+        """
+        return [
+            (c.id, c.name, c.requires_debtor == 1)
+            for c in self._session.query(Category).all()
+        ]

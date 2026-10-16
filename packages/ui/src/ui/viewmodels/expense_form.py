@@ -1,0 +1,453 @@
+"""ExpenseFormViewModel helpers — pure decisions behind the expense form.
+
+This module owns the Qt-free, DB-free logic the expense dialog leans on. It
+starts with field visibility and will later grow preview, validation and save
+behaviour (see the ui-minimal-financialapp plan). Keeping these decisions here,
+as plain functions over plain DTOs, lets the view stay a thin shell and lets
+the tests exercise the rules without a running Qt application or database.
+"""
+
+from dataclasses import replace
+from datetime import date
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
+
+from core.domain import Card, Expense, Installment
+from core.services.due_date import (
+    calculate_due_dates,
+    due_date_for_boleto,
+    due_date_for_cash_or_pix_or_debit,
+)
+from core.services.expense_split import split_expense
+
+from db.repositories import ExpenseRepository, InstallmentRepository
+
+from ui.dto import (
+    CardRef,
+    ExpenseDraft,
+    FieldVisibility,
+    InstallmentPreview,
+    InstallmentPreviewLine,
+    SaveResult,
+)
+from ui.formatting import centavos_to_reais_str, date_to_br
+from ui.unit_of_work import unit_of_work
+
+
+def split_centavos(total_amount: int, total_installments: int) -> list[int]:
+    """Split a centavos total into installments, remainder on the first.
+
+    base = total // n, resto = total % n; installment 1 carries base + resto and
+    installments 2..n carry base, so the parts always sum back to ``total_amount``
+    (Requirement 5.2, matching docs/arquitetura.md §5.3).
+
+    Example:
+        >>> split_centavos(10000, 3)
+        [3334, 3333, 3333]
+    """
+    base, resto = divmod(total_amount, total_installments)
+    return [base + resto] + [base] * (total_installments - 1)
+
+
+def compute_visibility(
+    payment_method_type: str, category_requires_debtor: bool
+) -> FieldVisibility:
+    """Decide which optional form fields the view reveals for a selection.
+
+    The modality selector (credit vs debit) is meaningful only for card
+    payments, so it shows exactly when ``payment_method_type`` is ``"card"``
+    (Requirement 4.2) and stays hidden for every other type (Requirement 4.3).
+    The debtor field shows exactly when the chosen category requires a debtor
+    (Requirement 4.4). The function is pure — no Qt, no DB — so the decision is
+    testable in isolation (Requirement 4.5).
+
+    Example:
+        >>> compute_visibility("card", True)
+        FieldVisibility(show_modality=True, show_debtor=True)
+        >>> compute_visibility("pix", False)
+        FieldVisibility(show_modality=False, show_debtor=False)
+    """
+    return FieldVisibility(
+        show_modality=(payment_method_type == "card"),
+        show_debtor=category_requires_debtor,
+    )
+
+
+def _invalid(reason: str) -> InstallmentPreview:
+    """Build an invalid preview carrying a readable pt-BR reason (Requirement 5.4)."""
+    return InstallmentPreview(valid=False, lines=(), summary=reason)
+
+
+def _validation_reason(draft: ExpenseDraft) -> str | None:
+    """Return a readable reason when the draft cannot be previewed, else None.
+
+    Guards the two preview-blocking inputs named in Requirement 5.4: a
+    non-positive total and fewer than one installment. The offending value is
+    embedded so the view can surface a precise message.
+    """
+    if draft.total_amount <= 0:
+        return f"Valor inválido: {draft.total_amount}. Informe um valor maior que zero."
+    if draft.total_installments < 1:
+        return f"Parcelas inválidas: {draft.total_installments}. Informe ao menos 1."
+    return None
+
+
+def _card_from_ref(card: CardRef) -> Card:
+    """Adapt a read-side CardRef into the core Card the due-date service needs.
+
+    The credit due-date service only reads ``due_day``; closing_day is not used
+    for installment rollover, so a neutral value keeps the Card valid.
+    """
+    return Card(
+        payment_method_id=card.payment_method_id,
+        nickname=card.nickname,
+        bank=card.nickname,
+        closing_day=1,
+        due_day=card.due_day,
+        id=card.id,
+    )
+
+
+def _advance_months_from(start: date, count: int) -> list[date]:
+    """Return ``count`` dates stepping one month forward from ``start``.
+
+    Used for non-credit installments (Requirement 5.3): the first due date comes
+    from the right due-date helper and the following parcelas advance month to
+    month, without inventing credit-card rollover rules.
+    """
+    due_dates = [start]
+    for step in range(1, count):
+        total_month = (start.month - 1) + step
+        year = start.year + total_month // 12
+        month = total_month % 12 + 1
+        due_dates.append(date(year, month, min(start.day, 28)))
+    return due_dates
+
+
+def _first_non_credit_due_date(draft: ExpenseDraft) -> date:
+    """Resolve the first due date for boleto / pix / cash / debit (Requirement 5.3).
+
+    Boleto takes the user-provided date; the instant methods prefer the purchase
+    date and fall back to the user date. The core helpers raise ``ValueError``
+    with a readable message when the required date is missing.
+    """
+    if draft.payment_method_type == "boleto":
+        return due_date_for_boleto(draft.user_due_date)
+    return due_date_for_cash_or_pix_or_debit(draft.purchase_date, draft.user_due_date)
+
+
+def _due_dates_for(draft: ExpenseDraft, card: CardRef | None) -> list[date]:
+    """Return every installment due date for the draft's payment method.
+
+    Credit-card drafts delegate to the core service (first due date in the month
+    following ref_month); every other method uses the matching due-date helper
+    for the first line and advances month to month for the rest.
+    """
+    if draft.payment_method_type == "card" and card is not None:
+        return calculate_due_dates(
+            draft.ref_month, draft.ref_year, draft.total_installments, _card_from_ref(card)
+        )
+    first = _first_non_credit_due_date(draft)
+    return _advance_months_from(first, draft.total_installments)
+
+
+def _build_summary(lines: tuple[InstallmentPreviewLine, ...]) -> str:
+    """Render the preview summary '{N}x de R$ {parcela} — 1ª em {DD/MM/YYYY}' (5.1)."""
+    first = lines[0]
+    return (
+        f"{len(lines)}x de {centavos_to_reais_str(first.amount_centavos)}"
+        f" — 1ª em {date_to_br(first.due_date)}"
+    )
+
+
+def _check_name(draft: ExpenseDraft) -> str | None:
+    """Reject an empty or whitespace-only name (Requirement 10.2)."""
+    if draft.name.strip():
+        return None
+    return f"Nome obrigatório: {draft.name!r}. Informe um nome não vazio."
+
+
+def _check_total_amount(draft: ExpenseDraft) -> str | None:
+    """Reject a non-positive total, naming the offending value (Requirement 10.2)."""
+    if draft.total_amount > 0:
+        return None
+    return (
+        f"Valor inválido: {draft.total_amount}."
+        " Informe um valor em centavos maior que zero."
+    )
+
+
+def _check_installments(draft: ExpenseDraft) -> str | None:
+    """Reject fewer than one installment, naming the value (Requirement 10.2)."""
+    if draft.total_installments >= 1:
+        return None
+    return (
+        f"Parcelas inválidas: {draft.total_installments}."
+        " Informe ao menos 1 parcela."
+    )
+
+
+def _check_ref_month(draft: ExpenseDraft) -> str | None:
+    """Reject a ref_month outside 1-12, naming the value (Requirement 10.2)."""
+    if 1 <= draft.ref_month <= 12:
+        return None
+    return (
+        f"Mês de referência inválido: {draft.ref_month}."
+        " Informe um valor entre 1 e 12."
+    )
+
+
+def _has_required_date(draft: ExpenseDraft) -> bool:
+    """Tell whether the draft carries the date its payment method requires.
+
+    Boleto needs a user-provided due date; pix/cash/debit accept either a
+    purchase date or a user-provided due date (Requirement 10.2, mirroring the
+    due-date helpers in core).
+    """
+    if draft.payment_method_type == "boleto":
+        return draft.user_due_date is not None
+    return draft.purchase_date is not None or draft.user_due_date is not None
+
+
+def _check_required_date(draft: ExpenseDraft) -> str | None:
+    """Reject a missing required date for non-credit methods (Requirement 10.2)."""
+    if draft.payment_method_type == "card" or _has_required_date(draft):
+        return None
+    return (
+        f"Data obrigatória ausente para a forma '{draft.payment_method_type}':"
+        " informe a data de compra ou a data de vencimento."
+    )
+
+
+def _check_split(draft: ExpenseDraft) -> str | None:
+    """Reject a split marked without any debtor selected (Requirement 10.2)."""
+    if not draft.split or draft.split_debtor_ids:
+        return None
+    return (
+        f"Divisão marcada sem devedores: {draft.split_debtor_ids!r}."
+        " Selecione ao menos um devedor ou desmarque a divisão."
+    )
+
+
+# The order here is the order errors appear to the user: identity, money,
+# plan, period, date, split.
+_VALIDATION_RULES = (
+    _check_name,
+    _check_total_amount,
+    _check_installments,
+    _check_ref_month,
+    _check_required_date,
+    _check_split,
+)
+
+
+def _draft_to_expense(draft: ExpenseDraft) -> Expense:
+    """Map a non-split draft onto the core Expense (group_id stays None).
+
+    Mirrors the ExpenseDraft→Expense table in design.md: modality and debtor_id
+    pass through as-is (the view already set them to None when hidden), and
+    group_id is None because the split path (Task 11) is the only writer of it.
+    """
+    return Expense(
+        name=draft.name,
+        total_amount=draft.total_amount,
+        ref_month=draft.ref_month,
+        ref_year=draft.ref_year,
+        person_id=draft.person_id,
+        category_id=draft.category_id,
+        payment_method_id=draft.payment_method_id,
+        total_installments=draft.total_installments,
+        group_id=None,
+        purchase_date=draft.purchase_date,
+        debtor_id=draft.debtor_id,
+        modality=draft.modality,
+    )
+
+
+def _persist_installments(
+    session: Session, expense_id: int, preview: InstallmentPreview
+) -> None:
+    """Insert one Installment per preview line, bound to the saved expense id."""
+    inst_repo = InstallmentRepository(session)
+    for line in preview.lines:
+        inst_repo.add(
+            Installment(
+                expense_id=expense_id,
+                number=line.number,
+                amount=line.amount_centavos,
+                due_date=line.due_date,
+            )
+        )
+
+
+def _draft_for_part(draft: ExpenseDraft, part: Expense) -> ExpenseDraft:
+    """Clone the draft so the preview reflects one split part's own amount.
+
+    Only ``total_amount`` and ``debtor_id`` differ per sibling; ref_month,
+    card and payment method are shared, so the due dates stay identical across
+    parts and only the per-part centavos change (design.md: "o preview de
+    parcelas por parte reusa a mesma rotina de rateio aplicada ao
+    part.total_amount").
+    """
+    return replace(draft, total_amount=part.total_amount, debtor_id=part.debtor_id)
+
+
+def _persistence_error_message(error: SQLAlchemyError) -> str:
+    """Turn a database failure into a readable pt-BR message, no stack trace.
+
+    The raw SQLAlchemy exception carries SQL, parameters and a traceback that
+    must not reach the user (Requirement 10.4). We surface a fixed, friendly
+    sentence instead; the technical detail stays in the logs/exception the view
+    chooses to record. The ``error`` is accepted so callers can log it, but its
+    text is deliberately not interpolated into the user-facing string.
+    """
+    return (
+        "Não foi possível salvar o gasto: falha ao gravar no banco de dados."
+        " Nenhuma alteração foi aplicada. Verifique os dados e tente novamente."
+    )
+
+
+class ExpenseFormViewModel:
+    """Pure decisions plus the atomic save behind the expense form.
+
+    The preview and validation methods stay Qt-free and DB-free and work
+    without any injected factory. ``save`` is the one method that persists: it
+    opens a unit of work on the injected ``session_factory`` and therefore
+    requires one. The factory is optional so the view can build the viewmodel
+    for preview/validation alone (Tasks 7 and 8 construct it with no args).
+    """
+
+    def __init__(self, session_factory: sessionmaker[Session] | None = None) -> None:
+        """Store the optional session factory used only by ``save``."""
+        self._session_factory = session_factory
+
+    def save(self, draft: ExpenseDraft) -> SaveResult:
+        """Persist a valid draft, dispatching on whether it is split.
+
+        Validates first and returns ``SaveResult(ok=False, errors=...)`` without
+        touching the database when the draft is invalid (Requirement 6.3).
+        Otherwise it opens a single unit of work and commits once — the
+        viewmodel owns the commit (Requirements 6.1 and 6.4). When
+        ``draft.split`` is False it writes one Expense + N Installments; when
+        True it writes N+1 sibling Expenses sharing one group_id, each with its
+        own installments (Requirements 7.3 and 7.4).
+
+        A database failure during persistence (e.g. a constraint violation) is
+        rolled back by the unit of work and surfaced as
+        ``SaveResult(ok=False, errors=[...])`` with a readable pt-BR message,
+        not a leaked exception (Requirements 7.4 and 10.4).
+
+        Raises ``ValueError`` when called without a session factory, since
+        persistence has nowhere to go.
+        """
+        errors = self.validate(draft)
+        if errors:
+            return SaveResult(ok=False, errors=errors)
+        if self._session_factory is None:
+            raise ValueError(
+                "save requires a session_factory; build ExpenseFormViewModel"
+                " with the factory injected by the desktop/db layer."
+            )
+        return self._persist(draft)
+
+    def _persist(self, draft: ExpenseDraft) -> SaveResult:
+        """Dispatch persistence, converting a DB failure into a SaveResult.
+
+        The unit of work already rolled back and re-raised (Task 9), so by the
+        time a ``SQLAlchemyError`` reaches here nothing was committed — this just
+        reports it as ``SaveResult(ok=False, errors=[...])`` with a readable
+        message instead of leaking the exception (Requirements 7.4 and 10.4).
+        The factory guard in ``save`` runs before this, so its programming-error
+        ``ValueError`` is never swallowed here.
+        """
+        try:
+            if draft.split:
+                return self._save_split(draft)
+            return self._save_single(draft)
+        except SQLAlchemyError as error:
+            return SaveResult(ok=False, errors=[_persistence_error_message(error)])
+
+    def _save_single(self, draft: ExpenseDraft) -> SaveResult:
+        """Persist a non-split draft as one Expense + its N Installments."""
+        assert self._session_factory is not None  # guarded by save()
+        preview = self.build_preview(draft, draft.card)
+        with unit_of_work(self._session_factory) as session:
+            saved = ExpenseRepository(session).add(_draft_to_expense(draft))
+            expense_id = saved.id
+            _persist_installments(session, expense_id, preview)
+        return SaveResult(ok=True, expense_id=expense_id)
+
+    def _save_split(self, draft: ExpenseDraft) -> SaveResult:
+        """Persist a split draft as N+1 sibling Expenses in one transaction.
+
+        Delegates the money split to ``core.services.expense_split`` (owner at
+        index 0, remainder on the owner), then persists every sibling with its
+        own installment preview inside a single unit of work (Requirements 7.3,
+        7.4 and 6.4). Returns the owner part's id on success.
+        """
+        assert self._session_factory is not None  # guarded by save()
+        base = _draft_to_expense(draft)
+        parts = split_expense(base, draft.split_debtor_ids, draft.total_amount)
+        with unit_of_work(self._session_factory) as session:
+            owner_id = self._persist_parts(session, draft, parts)
+        return SaveResult(ok=True, expense_id=owner_id)
+
+    def _persist_parts(
+        self, session: Session, draft: ExpenseDraft, parts: list[Expense]
+    ) -> int:
+        """Insert every sibling part with its installments; return the owner id."""
+        owner_id = 0
+        for index, part in enumerate(parts):
+            saved = ExpenseRepository(session).add(part)
+            part_preview = self.build_preview(_draft_for_part(draft, part), draft.card)
+            _persist_installments(session, saved.id, part_preview)
+            if index == 0:
+                owner_id = saved.id
+        return owner_id
+
+    def validate(self, draft: ExpenseDraft) -> list[str]:
+        """Return readable pt-BR errors for a draft; an empty list means valid.
+
+        Runs each rule from design.md "Error Handling" (empty name,
+        non-positive total, fewer than one installment, ref_month outside 1-12,
+        a missing required date per payment method, and split marked without
+        debtors) and accumulates every message so the view can block the save
+        and show all problems at once (Requirements 10.2 and 6.3). Each message
+        carries the offending value.
+
+        Example:
+            >>> vm = ExpenseFormViewModel()
+            >>> # see tests/ui/test_validation.py for the full rule matrix
+        """
+        errors = (rule(draft) for rule in _VALIDATION_RULES)
+        return [error for error in errors if error is not None]
+
+    def build_preview(
+        self, draft: ExpenseDraft, card: CardRef | None
+    ) -> InstallmentPreview:
+        """Produce the installment preview for a draft (Requirement 5).
+
+        Returns an invalid preview with a readable reason when the inputs cannot
+        be previewed (non-positive total, fewer than one installment, or a
+        missing required due date). Otherwise splits the total into centavos
+        (remainder on the first line, Requirement 5.2), pairs each part with its
+        due date, and renders the pt-BR summary (Requirement 5.1).
+
+        Example:
+            >>> vm = ExpenseFormViewModel()
+            >>> # see tests/ui/test_installment_preview.py for full scenarios
+        """
+        reason = _validation_reason(draft)
+        if reason is not None:
+            return _invalid(reason)
+        try:
+            due_dates = _due_dates_for(draft, card)
+        except ValueError as exc:
+            return _invalid(str(exc))
+        amounts = split_centavos(draft.total_amount, draft.total_installments)
+        lines = tuple(
+            InstallmentPreviewLine(number=i + 1, amount_centavos=amount, due_date=due)
+            for i, (amount, due) in enumerate(zip(amounts, due_dates))
+        )
+        return InstallmentPreview(valid=True, lines=lines, summary=_build_summary(lines))
