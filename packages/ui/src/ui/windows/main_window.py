@@ -1,10 +1,10 @@
-"""MainWindow — the master-detail shell listing a period's expenses.
+"""MainWindow — the master-detail shell listing a period's installments.
 
 The window stacks a ``MonthSelector`` on top, a ``QTableWidget`` of the period's
-expenses in the middle, and a bottom bar carrying the "Lançar gasto" button. It
+installments in the middle, and a bottom bar carrying the "Lançar gasto" button. It
 takes an injected ``session_factory`` (defaulting to the real one from
 ``db.session``) so tests can bind it to a migrated engine. The window is a thin
-view: it reads rows from ``ExpenseListViewModel`` and reloads whenever the
+view: it reads rows from ``InstallmentListViewModel`` and reloads whenever the
 selector announces a new period — no business logic lives here.
 
 Serves Requirement 9.1 (selector + table + action bar), 9.2 (reload on period
@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from db.session import create_db_engine, create_session_factory
 
-from ui.dto import ExpenseRow
-from ui.viewmodels.expense_list import ExpenseListViewModel, RefLookup
+from ui.dto import InstallmentRow
+from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.month_selector import MonthSelector
 from ui.windows.expense_dialog import ExpenseDialog
@@ -56,11 +56,12 @@ class _DialogFactory(Protocol):
 
 _COLUMN_HEADERS = (
     "Nome",
+    "Parcela",
     "Valor",
+    "Vencimento",
     "Forma de pagamento",
     "Categoria",
-    "Parcelas",
-    "Devedor",
+    "Status",
 )
 
 
@@ -74,7 +75,7 @@ def _build_ref_lookup(session: Session) -> RefLookup:
 
     Reads the payment-method and category reference lists through the
     ReferenceDataViewModel and folds them into the id→name dicts
-    ``ExpenseListViewModel`` resolves row labels from.
+    ``InstallmentListViewModel`` resolves row labels from.
     """
     references = ReferenceDataViewModel(session)
     payment_methods = {ref.id: ref.name for ref in references.payment_methods()}
@@ -82,23 +83,23 @@ def _build_ref_lookup(session: Session) -> RefLookup:
     return RefLookup(payment_methods=payment_methods, categories=categories)
 
 
-def _row_values(row: ExpenseRow) -> tuple[str, ...]:
-    """Render one ExpenseRow as the ordered column strings for the table."""
-    debtor_marker = "Sim" if row.is_debtor_part else ""
+def _row_values(row: InstallmentRow) -> tuple[str, ...]:
+    """Render one InstallmentRow as the ordered column strings for the table."""
     return (
         row.name,
+        row.installment_label,
         row.amount_display,
+        row.due_date_display,
         row.payment_method_label,
         row.category_label,
-        str(row.installments),
-        debtor_marker,
+        row.status,
     )
 
 
 class MainWindow(QMainWindow):
     """The application's main window: period selector, table and action bar.
 
-    Reads the current period's expenses through ``ExpenseListViewModel`` and
+    Reads the current period's installments through ``InstallmentListViewModel`` and
     repopulates the table on every ``period_changed``. The ``session_factory``
     is injected so tests drive a migrated database; it defaults to the real one.
     """
@@ -143,7 +144,7 @@ class MainWindow(QMainWindow):
             )
 
     def _build_table(self) -> QTableWidget:
-        """Create the expenses table with its pt-BR column headers."""
+        """Create the installments table with its pt-BR column headers."""
         table = QTableWidget(0, len(_COLUMN_HEADERS), self)
         table.setHorizontalHeaderLabels(list(_COLUMN_HEADERS))
         return table
@@ -158,20 +159,20 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def _reload(self, year: int, month: int) -> None:
-        """Reload the table with the expenses for the given period."""
+        """Reload the table with the installments for the given period."""
         rows = self._rows_for_period(year, month)
         self._fill_table(rows)
 
-    def _rows_for_period(self, year: int, month: int) -> list[ExpenseRow]:
-        """Read the period's rows in a short-lived read session."""
+    def _rows_for_period(self, year: int, month: int) -> list[InstallmentRow]:
+        """Read the period's installment rows in a short-lived read session."""
         session = self._session_factory()
         try:
             refs = _build_ref_lookup(session)
-            return ExpenseListViewModel(session, refs).rows_for_period(year, month)
+            return InstallmentListViewModel(session, refs).rows_for_period(year, month)
         finally:
             session.close()
 
-    def _fill_table(self, rows: list[ExpenseRow]) -> None:
+    def _fill_table(self, rows: list[InstallmentRow]) -> None:
         """Replace the table contents with the given rows."""
         self.table.setRowCount(len(rows))
         for row_index, row in enumerate(rows):

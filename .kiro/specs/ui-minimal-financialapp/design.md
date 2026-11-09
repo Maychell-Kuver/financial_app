@@ -108,12 +108,26 @@ class ExpenseRow:
     category_label: str
     installments: int
     is_debtor_part: bool
+
+@dataclass(frozen=True)
+class InstallmentRow:
+    """Uma parcela vencendo no período, para a tabela da janela principal."""
+    name: str                      # nome do gasto-pai
+    installment_label: str         # "4/12"
+    amount_display: str            # "R$ 123,45"
+    due_date_display: str          # "DD/MM/YYYY"
+    payment_method_label: str
+    category_label: str
+    status: str                    # "Pago" | "Pendente" | "Vencido"
 ```
 
-### `db` — read helpers aditivos (Requirement 3)
+### `db` — read helpers aditivos (Requirements 3 e 8)
 
-Os repositories atuais não listam o suficiente para os dropdowns. Adições **aditivas** (sem
-alterar assinaturas existentes), cada uma com teste em `tests/db/`:
+Os repositories atuais não listam o suficiente para os dropdowns nem para a listagem por
+parcela. Adições **aditivas** (sem alterar assinaturas existentes), cada uma com teste em
+`tests/db/`:
+
+Referências para os formulários (Requirement 3):
 
 - `PersonRepository.list_with_ids() -> list[tuple[int, str]]`
   (mantém `list_all() -> list[str]` intacto).
@@ -124,7 +138,18 @@ alterar assinaturas existentes), cada uma com teste em `tests/db/`:
   (o formulário escolhe a forma de pagamento, e o preview de crédito precisa do `Card` para o
   `due_day`).
 
-Essas listas retornam `[]` em tabela vazia, nunca `None`.
+Listagem por parcela (Requirement 8):
+
+- `InstallmentRepository.list_by_due_period(year: int, month: int) -> list[Installment]`
+  — parcelas cujo `due_date` (ISO TEXT) cai no mês/ano, ordenadas por vencimento e número.
+  Filtro por prefixo ISO: `due_date LIKE 'YYYY-MM-%'` (lexicográfico, correto para ISO zero-padded).
+- `ExpenseRepository.list_by_ids(ids: Iterable[int]) -> dict[int, Expense]`
+  — resolve os gastos-pai de um conjunto de parcelas em uma única query (evita N+1).
+- `PaymentRepository.total_paid_for_installments(ids: Iterable[int]) -> dict[int, int]`
+  — soma de pagamentos por parcela via `GROUP BY installment_id` (uma query), espelhando
+  `total_paid_for_installment` para um lote.
+
+Todas retornam `[]`/`{}` em tabela vazia, nunca `None`.
 
 ### `ui/viewmodels/references.py` — `ReferenceDataViewModel`
 
@@ -248,25 +273,46 @@ Centraliza a regra "a `ui` é dona do commit". Os viewmodels recebem a `session_
 injeção (o `desktop` passa a de `db.session`; os testes passam a factory do fixture
 `migrated_engine`).
 
-### `ui/viewmodels/expense_list.py` — `ExpenseListViewModel`
+### `ui/viewmodels/expense_list.py` — `InstallmentListViewModel`
 
 ```python
-class ExpenseListViewModel:
+class InstallmentListViewModel:
     def __init__(self, session: Session, refs: RefLookup) -> None: ...
-    def rows_for_period(self, year: int, month: int) -> list[ExpenseRow]: ...
+    def rows_for_period(self, year: int, month: int) -> list[InstallmentRow]: ...
 ```
 
-Usa `ExpenseRepository.list_by_period(year, month)` e mapeia cada `Expense` → `ExpenseRow` com
-`map_expense_to_row(expense, pm_label, cat_label)` (função pura, testada). Rótulos de forma de
-pagamento/categoria vêm das listas de referência (dict id→nome montado uma vez).
+A listagem é **por parcela**, não por gasto (Requirement 8.1). Fluxo:
+
+1. `InstallmentRepository.list_by_due_period(year, month)` → parcelas com vencimento no período.
+2. Coleta os `expense_id` únicos e resolve os gastos-pai via `ExpenseRepository.list_by_ids`
+   (uma query), montando um dict `id → Expense`.
+3. Resolve o total pago de todas as parcelas de uma vez via
+   `PaymentRepository.total_paid_for_installments` (uma query).
+4. `map_installment_to_row(installment, expense, pm_label, cat_label, total_paid, today)` —
+   função pura, testada — monta o `InstallmentRow` com `parcela = "n/total"`, valor em `R$`,
+   vencimento `DD/MM/YYYY` e status classificado por `classify_installment_status`.
+
+Status (Requirement 8.4), função pura:
+
+```python
+def classify_installment_status(amount: int, total_paid: int, due_date: date, today: date) -> str:
+    if total_paid >= amount:          # espelha core.installment_status.is_paid
+        return "Pago"
+    return "Vencido" if due_date < today else "Pendente"
+```
+
+Rótulos de forma de pagamento/categoria vêm do `RefLookup` (dict id→nome montado uma vez a
+partir das listas de referência).
 
 ### Views (Qt)
 
 - `widgets/month_selector.py`: `QComboBox` (meses pt-BR) + `QSpinBox` (ano); emite
   `period_changed(year, month)`.
-- `windows/main_window.py`: `QMainWindow` com `QVBoxLayout`: MonthSelector no topo, `QTableView`/
+- `windows/main_window.py`: `QMainWindow` com `QVBoxLayout`: MonthSelector no topo, `QTableWidget`/
   `QTableWidget` no meio, barra com botão "Lançar gasto" embaixo. Reage a `period_changed`
-  recarregando via `ExpenseListViewModel`. Default = mês/ano atuais.
+  recarregando via `InstallmentListViewModel` (linhas = parcelas que vencem no período).
+  Colunas: **Nome, Parcela, Valor, Vencimento, Forma de pagamento, Categoria, Status** (o status
+  é texto; coloração vermelho/verde conforme §9 é opcional nesta etapa). Default = mês/ano atuais.
 - `windows/expense_dialog.py`: `QDialog` + `QFormLayout`. Liga sinais dos combos de forma de
   pagamento/categoria a `compute_visibility` para mostrar/esconder modalidade e devedor; liga
   mudanças de valor/parcelas a `build_preview` para atualizar o rótulo de preview. No "OK",
@@ -340,7 +386,9 @@ Camadas de teste:
    - `save` sem split: 1 Expense + N Installments; soma das parcelas == total.
    - `save` com split: N+1 gastos irmãos com mesmo `group_id`; soma == total.
    - `rollback`: injeta falha e confirma que nada foi persistido.
-   - `rows_for_period`: insere gastos e confirma as RowDTOs (e período vazio → `[]`).
+   - `rows_for_period`: insere parcelas com vencimentos em meses diferentes e confirma as
+     `InstallmentRow`s aparecem no mês de cada vencimento (compra 6x em junho → 4ª em setembro),
+     período vazio → `[]`; e `classify_installment_status` (pago/pendente/vencido).
    - read helpers de `db`: shape e conteúdo (ficam em `tests/db/`).
 3. **Isolamento** (`tests/ui/`): teste que importa `ui.viewmodels` e afirma que `PySide6` não
    está entre os módulos importados por eles (espelha o teste de isolamento do `core`/`db`).

@@ -1,9 +1,10 @@
 """Headless Qt tests for ui.windows.main_window.MainWindow.
 
 MainWindow is the master-detail shell: a MonthSelector on top, a table bound to
-``ExpenseListViewModel`` rows in the middle, and a bottom bar with the "Lançar
+``InstallmentListViewModel`` rows in the middle, and a bottom bar with the "Lançar
 gasto" button. It takes an injected ``session_factory`` so the tests bind it to
-the migrated engine, seed a couple of expenses, and assert the table shows the
+the migrated engine, seed a couple of expenses (with installments), and assert
+the table shows the
 period's rows and reloads when the period changes.
 
 Covers Requirement 9.1 (selector + table + action bar), 9.2 (reload on period
@@ -14,11 +15,12 @@ from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import Expense
+from core.domain import Expense, Installment
 
 from db.repositories import (
     CategoryRepository,
     ExpenseRepository,
+    InstallmentRepository,
     PaymentMethodRepository,
     PersonRepository,
 )
@@ -64,17 +66,19 @@ def _ensure_payment_method(session: Session, name: str, type: str) -> int:
 def _seed_expense_for(
     session_factory: sessionmaker[Session], *, name: str, ref_month: int, ref_year: int
 ) -> None:
-    """Seed one expense (plus its FK prerequisites) for a period.
+    """Seed one expense plus its installment for a period.
 
     The FK prerequisites are shared across calls (looked up by name, inserted
     once) so seeding two expenses in the same database does not trip the UNIQUE
-    constraints on person/category/payment-method names.
+    constraints on person/category/payment-method names. An installment due on
+    the 10th of the ref period is created so the installment-centric listing
+    shows the row when that month is selected.
     """
     with unit_of_work(session_factory) as session:
         person_id = _ensure_person(session, "Alice")
         category_id = _ensure_category(session, "Mercado")
         payment_method_id = _ensure_payment_method(session, "Pix", "pix")
-        ExpenseRepository(session).add(
+        expense = ExpenseRepository(session).add(
             Expense(
                 name=name,
                 total_amount=10_000,
@@ -84,6 +88,14 @@ def _seed_expense_for(
                 category_id=category_id,
                 payment_method_id=payment_method_id,
                 total_installments=1,
+            )
+        )
+        InstallmentRepository(session).add(
+            Installment(
+                expense_id=expense.id,
+                number=1,
+                amount=10_000,
+                due_date=date(ref_year, ref_month, 10),
             )
         )
 

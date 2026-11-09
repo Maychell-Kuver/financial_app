@@ -34,3 +34,20 @@ class InstallmentRepository:
             .all()
         )
         return [model_to_installment(row) for row in rows]
+
+    def list_by_due_period(self, year: int, month: int) -> list[Installment]:
+        """Return every installment whose due_date falls in the (year, month).
+
+        ``due_date`` is stored as an ISO string ('YYYY-MM-DD'), so a prefix
+        filter ('YYYY-MM-%') selects the period without date parsing in SQL.
+        Results are ordered by due_date then installment number so the table
+        reads chronologically within a month.
+        """
+        prefix = f"{year:04d}-{month:02d}-"
+        rows = (
+            self._session.query(InstallmentModel)
+            .filter(InstallmentModel.due_date.like(f"{prefix}%"))
+            .order_by(InstallmentModel.due_date, InstallmentModel.number)
+            .all()
+        )
+        return [model_to_installment(row) for row in rows]

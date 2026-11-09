@@ -1,26 +1,37 @@
-"""ExpenseListViewModel — the expenses of a period as read-only Row DTOs.
+"""InstallmentListViewModel — installments due in a period as read-only rows.
 
-Lists a period's expenses through ``ExpenseRepository.list_by_period`` and maps
-each ``core.domain.Expense`` to an ``ui.dto.ExpenseRow`` via the pure
-``map_expense_to_row`` function. Payment-method and category labels are
-resolved from a ``RefLookup`` (id→name dicts the caller builds once from the
-reference lists).
+The listing is **installment-centric** (Requirement 8.1): the table shows one
+row per ``Installment`` whose ``due_date`` falls inside the selected
+(year, month), NOT one row per ``Expense``. So the 4th installment of a 6x
+purchase made in June shows up in October, letting the user see what falls due
+in a month without hunting through past months.
 
-Serves Requirement 8.1 (period expenses mapped to Row DTOs), Requirement 8.2
-(resolved labels + debtor marking) and Requirement 8.3 (empty period → []),
-honouring Requirements 2.1/2.2 (no Qt, persistence only through db.repositories).
+The viewmodel reads installments via ``InstallmentRepository.list_by_due_period``,
+resolves the parent expenses in one query (``ExpenseRepository.list_by_ids``)
+and the total paid per installment in one query
+(``PaymentRepository.total_paid_for_installments``), then maps each to an
+``InstallmentRow`` through the pure ``map_installment_to_row`` and
+``classify_installment_status`` functions.
+
+Serves Requirements 8.1–8.7. Qt-free and SQLAlchemy-import-free at the
+viewmodel level (persistence only through ``db.repositories``).
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy.orm import Session
 
-from core.domain import Expense
+from core.domain import Expense, Installment
 
-from db.repositories import ExpenseRepository
+from db.repositories import (
+    ExpenseRepository,
+    InstallmentRepository,
+    PaymentRepository,
+)
 
-from ui.dto import ExpenseRow
-from ui.formatting import centavos_to_reais_str
+from ui.dto import InstallmentRow
+from ui.formatting import centavos_to_reais_str, date_to_br
 
 
 @dataclass(frozen=True)
@@ -36,44 +47,138 @@ class RefLookup:
     categories: dict[int, str]
 
 
-def map_expense_to_row(
-    expense: Expense, payment_method_label: str, category_label: str
-) -> ExpenseRow:
-    """Map an Expense to a display ExpenseRow (pure: no Qt, no DB).
+def classify_installment_status(
+    amount: int, total_paid: int, due_date: date, today: date
+) -> str:
+    """Classify an installment as 'Pago', 'Pendente' or 'Vencido' (Req 8.4).
 
-    The caller resolves the labels and passes them in; the amount is rendered
-    as pt-BR reais and the row is a debtor part when ``debtor_id`` is set.
+    'Pago' when the total paid meets the amount (mirrors
+    ``core.services.installment_status.is_paid``); otherwise 'Vencido' when the
+    due date has passed, else 'Pendente'. Pure — no Qt, no DB.
+
+    Example:
+        >>> classify_installment_status(10_000, 10_000, date(2026, 10, 10), date(2026, 10, 5))
+        'Pago'
     """
-    return ExpenseRow(
+    if total_paid >= amount:
+        return "Pago"
+    return "Vencido" if due_date < today else "Pendente"
+
+
+def map_installment_to_row(
+    installment: Installment,
+    expense: Expense,
+    payment_method_label: str,
+    category_label: str,
+    total_paid: int,
+    today: date,
+) -> InstallmentRow:
+    """Map an installment + its parent expense to a display InstallmentRow.
+
+    Pure: the caller resolves the labels and total paid and passes them in.
+    The plan position renders as "n/total", the amount in pt-BR reais, the due
+    date as DD/MM/YYYY, and the status via ``classify_installment_status``.
+    """
+    return InstallmentRow(
         name=expense.name,
-        amount_display=centavos_to_reais_str(expense.total_amount),
+        installment_label=f"{installment.number}/{expense.total_installments}",
+        amount_display=centavos_to_reais_str(installment.amount),
+        due_date_display=date_to_br(installment.due_date),
         payment_method_label=payment_method_label,
         category_label=category_label,
-        installments=expense.total_installments,
-        is_debtor_part=expense.debtor_id is not None,
+        status=classify_installment_status(
+            installment.amount, total_paid, installment.due_date, today
+        ),
     )
 
 
-class ExpenseListViewModel:
-    """Expose a period's expenses as read-only ExpenseRows for the table.
+class InstallmentListViewModel:
+    """Expose the installments due in a period as read-only InstallmentRows.
 
-    Reads through ``ExpenseRepository.list_by_period`` and resolves labels from
-    the injected ``RefLookup``. Returns [] (never None) for an empty period.
+    Reads installments due in the (year, month), resolves their parent expenses
+    and paid totals in two batch queries, then maps each to an ``InstallmentRow``.
+    Returns [] (never None) for an empty period.
     """
 
     def __init__(self, session: Session, refs: RefLookup) -> None:
         self._session = session
         self._refs = refs
 
-    def rows_for_period(self, year: int, month: int) -> list[ExpenseRow]:
-        """Return the ExpenseRows for every expense in the (year, month)."""
-        expenses = ExpenseRepository(self._session).list_by_period(year, month)
-        return [self._to_row(expense) for expense in expenses]
+    def rows_for_period(
+        self, year: int, month: int, *, today: date | None = None
+    ) -> list[InstallmentRow]:
+        """Return the InstallmentRows for every installment due in the period.
 
-    def _to_row(self, expense: Expense) -> ExpenseRow:
-        """Resolve the labels for one expense and map it to an ExpenseRow."""
+        ``today`` defaults to ``date.today()`` and is overridable so tests can
+        assert a deterministic status classification.
+        """
+        today = today or date.today()
+        installments = InstallmentRepository(self._session).list_by_due_period(
+            year, month
+        )
+        if not installments:
+            return []
+        expenses = self._expenses_for(installments)
+        paid_totals = self._paid_totals_for(installments)
+        return [
+            self._to_row(installment, expenses, paid_totals, today)
+            for installment in installments
+        ]
+
+    def _expenses_for(
+        self, installments: list[Installment]
+    ) -> dict[int, Expense]:
+        """Resolve the parent expenses of the installments in one query."""
+        expense_ids = {inst.expense_id for inst in installments}
+        return ExpenseRepository(self._session).list_by_ids(list(expense_ids))
+
+    def _paid_totals_for(
+        self, installments: list[Installment]
+    ) -> dict[int, int]:
+        """Resolve the total paid per installment in one query."""
+        installment_ids = [inst.id for inst in installments]
+        return PaymentRepository(self._session).total_paid_for_installments(
+            installment_ids
+        )
+
+    def _to_row(
+        self,
+        installment: Installment,
+        expenses: dict[int, Expense],
+        paid_totals: dict[int, int],
+        today: date,
+    ) -> InstallmentRow:
+        """Resolve the labels for one installment and map it to a row."""
+        expense = expenses.get(installment.expense_id)
+        if expense is None:
+            expense = self._fallback_expense(installment)
         payment_method_label = self._refs.payment_methods.get(
             expense.payment_method_id, ""
         )
         category_label = self._refs.categories.get(expense.category_id, "")
-        return map_expense_to_row(expense, payment_method_label, category_label)
+        total_paid = paid_totals.get(installment.id, 0)
+        return map_installment_to_row(
+            installment,
+            expense,
+            payment_method_label,
+            category_label,
+            total_paid,
+            today,
+        )
+
+    def _fallback_expense(self, installment: Installment) -> Expense:
+        """Return a placeholder expense when the parent is missing.
+
+        Should not happen under the schema's FK constraints, but keeps the row
+        mapping total instead of crashing on an orphaned installment.
+        """
+        return Expense(
+            name="",
+            total_amount=0,
+            ref_month=1,
+            ref_year=2000,
+            person_id=0,
+            category_id=0,
+            payment_method_id=0,
+            total_installments=installment.number,
+        )

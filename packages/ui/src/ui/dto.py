@@ -107,6 +107,26 @@ class ExpenseRow:
     is_debtor_part: bool
 
 
+@dataclass(frozen=True)
+class InstallmentRow:
+    """A single installment due in the selected period, for the main table.
+
+    The listing is installment-centric (Requirement 8.1): one row per
+    installment whose due_date falls in the month, so the 4th installment of a
+    purchase made in June shows up in September. Labels are already resolved;
+    ``installment_label`` renders the plan position (e.g. "4/12"), and
+    ``status`` is classified by ``classify_installment_status``.
+    """
+
+    name: str  # expense name
+    installment_label: str  # "4/12"
+    amount_display: str  # "R$ 123,45"
+    due_date_display: str  # "DD/MM/YYYY"
+    payment_method_label: str
+    category_label: str
+    status: str  # "Pago" | "Pendente" | "Vencido"
+
+
 @dataclass
 class ExpenseDraft:
     """Mutable input the expense form gathers and hands to the viewmodel.

@@ -95,11 +95,25 @@
   - Confirmar red, ajustar `save`/UoW se necessário até verde.
   - _Requirements: 6.3_
 
-- [x] 13. (RED→GREEN) Mapeamento e listagem dos gastos do mês
-  - Escrever `tests/ui/test_expense_list_vm.py` primeiro: `map_expense_to_row` (reais pt-BR,
-    marcação de devedor) e `rows_for_period` (gastos semeados → RowDTOs; período vazio → `[]`).
-  - Confirmar red, implementar `ui/viewmodels/expense_list.py`.
-  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
+- [x] 13. (RED→GREEN) Listagem das parcelas do mês (db helpers + viewmodel)
+  - Escrever `tests/db/` primeiro: `InstallmentRepository.list_by_due_period(year, month)`
+    (parcelas com vencimento no período, ordenadas por vencimento/número; vazio → `[]`),
+    `ExpenseRepository.list_by_ids(ids) -> dict[int, Expense]` e
+    `PaymentRepository.total_paid_for_installments(ids) -> dict[int, int]`. Aditivos, sem
+    alterar assinaturas existentes.
+  - Implementar os três métodos em `db`.
+  - Escrever `tests/ui/test_installment_list_vm.py` primeiro: `classify_installment_status`
+    (pago/pendente/vencido, espelhando `core.installment_status.is_paid`) e
+    `map_installment_to_row` (parcela `"n/total"`, reais pt-BR, vencimento `DD/MM/YYYY`,
+    status), e `rows_for_period` (compra 6x em junho → 4ª parcela aparece em setembro; período
+    vazio → `[]`).
+  - Confirmar red, implementar `InstallmentRow` em `ui/dto.py` e
+    `InstallmentListViewModel` (+ funções puras) em `ui/viewmodels/expense_list.py`.
+  - Substituir os testes antigos de `ExpenseRow`/`map_expense_to_row`/`ExpenseListViewModel`
+    pelos de parcela: o contrato da listagem mudou (Requisito 8 reformulado), então o teste
+    antigo descrevia um comportamento removido — documentar a troca de contrato.
+  - Bump MINOR de `packages/db` se ainda não feito nesta etapa + `uv sync`.
+  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
 
 - [x] 14. (RED→GREEN) Teste de isolamento dos viewmodels
   - Escrever `tests/ui/test_isolation.py`: importar `ui.viewmodels.*` e afirmar que nenhum módulo
@@ -112,16 +126,15 @@
     regressão. Se algo quebrou, corrigir a causa (nunca o teste).
   - _Requirements: 1.5, 2.3_
 
-- [x] 16. Views Qt — widgets e janela master-detail
-  - Implementar `ui/widgets/month_selector.py` (combo mês pt-BR + spin ano → sinal
-    `period_changed`), default no mês/ano atuais.
-  - Implementar `ui/windows/main_window.py` (`QMainWindow`): MonthSelector no topo, tabela no
-    meio (ligada a `ExpenseListViewModel`), barra com botão "Lançar gasto" embaixo; recarrega ao
-    mudar período; aceita `session_factory` injetada (default via `db.session`).
-  - Implementar `ui/windows/expense_dialog.py` (`QDialog` + `QFormLayout`): campos dinâmicos
-    (modalidade/devedor via `compute_visibility`), preview ao vivo (`build_preview`), conversão
-    por `formatting`, chamada a `ExpenseFormViewModel.save`, refresh da tabela em sucesso.
-  - _Requirements: 4.1, 4.2, 4.3, 4.4, 5.1, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.4_
+- [x] 16. Views Qt — janela master-detail (listagem por parcela)
+  - Ajustar `ui/windows/main_window.py` (`QMainWindow`): MonthSelector no topo, tabela no meio
+    (ligada a `InstallmentListViewModel`), barra com botão "Lançar gasto" embaixo; recarrega ao
+    mudar período; aceita `session_factory` injetada (default via `db.session`). Colunas:
+    **Nome, Parcela, Valor, Vencimento, Forma de pagamento, Categoria, Status** (coloração por
+    status vermelho/verde conforme §9 é opcional nesta etapa).
+  - Manter `ui/windows/expense_dialog.py` e `ui/widgets/month_selector.py` como estão (já
+    implementados); apenas reconfirmar que o refresh da tabela após salvar usa a nova listagem.
+  - _Requirements: 8.1, 8.3, 8.8, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.4_
 
 - [x] 17. Integração com `apps/desktop`
   - Apontar `desktop/main.py` para `ui.windows.MainWindow`, injetando a session factory de
@@ -140,3 +153,10 @@
     conjunto de mudanças.
   - Rodar `uv run pytest` uma última vez: suíte inteira verde, sem regressão.
   - _Requirements: 11.1, 11.2, 11.3_
+
+- [x] 19. Checkpoint final após rework da listagem por parcela
+  - Rodar `uv run pytest`: suíte inteira verde, sem regressão (incluindo os testes antigos de
+    `core`/`db`/`desktop` que não foram tocados).
+  - Confirmar que a listagem por parcela e a view estão consistentes (nomes de coluna, DTO,
+    viewmodel).
+  - _Requirements: 8.1–8.8, 1.5, 2.3_

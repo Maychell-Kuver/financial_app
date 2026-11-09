@@ -35,6 +35,32 @@ class PaymentRepository:
         )
         return int(total)
 
+    def total_paid_for_installments(
+        self, installment_ids: list[int]
+    ) -> dict[int, int]:
+        """Return a dict mapping each installment id to its total paid.
+
+        A single GROUP BY query resolves the paid totals for a batch of
+        installments, so the installment listing can classify every row's
+        status without N per-row lookups. Ids with no payments map to 0; an
+        empty input returns {}.
+        """
+        if not installment_ids:
+            return {}
+        rows = (
+            self._session.query(
+                PaymentModel.installment_id,
+                func.coalesce(func.sum(PaymentModel.amount), 0),
+            )
+            .filter(PaymentModel.installment_id.in_(installment_ids))
+            .group_by(PaymentModel.installment_id)
+            .all()
+        )
+        totals = {installment_id: 0 for installment_id in installment_ids}
+        for installment_id, total in rows:
+            totals[installment_id] = int(total)
+        return totals
+
     def list_by_installment(self, installment_id: int) -> list[Payment]:
         """Return every payment belonging to the given installment."""
         rows = (

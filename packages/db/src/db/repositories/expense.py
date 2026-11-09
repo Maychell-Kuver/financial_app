@@ -37,3 +37,19 @@ class ExpenseRepository:
             .all()
         )
         return [model_to_expense(row) for row in rows]
+
+    def list_by_ids(self, ids: list[int]) -> dict[int, Expense]:
+        """Return a dict mapping each found id to its domain Expense.
+
+        Used by the installment listing to resolve the parent expense of a set
+        of installments in a single query (avoids N+1 lookups). Ids with no row
+        are simply absent from the result; an empty input returns {}.
+        """
+        if not ids:
+            return {}
+        rows = (
+            self._session.query(ExpenseModel)
+            .filter(ExpenseModel.id.in_(ids))
+            .all()
+        )
+        return {row.id: model_to_expense(row) for row in rows}

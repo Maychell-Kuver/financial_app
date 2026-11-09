@@ -424,3 +424,165 @@ def test_card_get_by_payment_method_returns_matching_card(session: Session) -> N
 
 def test_card_get_by_payment_method_missing_returns_none(session: Session) -> None:
     assert CardRepository(session).get_by_payment_method(999) is None
+
+
+# --- InstallmentRepository.list_by_due_period (Requirement 8.2) -----------
+#
+# The listing is installment-centric: the table shows one row per installment
+# whose due_date falls inside the selected (year, month). due_date is stored
+# as an ISO string (YYYY-MM-DD), so a prefix filter ('YYYY-MM-%') is correct.
+
+
+def _seed_installment(
+    session: Session,
+    *,
+    expense_id: int,
+    number: int,
+    amount: int,
+    due_date: date,
+) -> Installment:
+    """Persist one installment for an expense; return it with its id."""
+    return InstallmentRepository(session).add(
+        Installment(
+            expense_id=expense_id,
+            number=number,
+            amount=amount,
+            due_date=due_date,
+        )
+    )
+
+
+def test_list_by_due_period_returns_only_installments_due_that_month(
+    session: Session,
+) -> None:
+    """Only installments whose due_date falls in the period are returned."""
+    expense = ExpenseRepository(session).add(_seed_base_expense(session))
+    _seed_installment(
+        session, expense_id=expense.id, number=1, amount=5_000, due_date=date(2026, 10, 10)
+    )
+    _seed_installment(
+        session, expense_id=expense.id, number=2, amount=5_000, due_date=date(2026, 11, 10)
+    )
+
+    rows = InstallmentRepository(session).list_by_due_period(2026, 10)
+
+    assert len(rows) == 1
+    assert rows[0].number == 1
+    assert rows[0].due_date == date(2026, 10, 10)
+
+
+def test_list_by_due_period_orders_by_due_date_then_number(session: Session) -> None:
+    """Installments are ordered by due_date, then by installment number."""
+    expense = ExpenseRepository(session).add(_seed_base_expense(session))
+    _seed_installment(
+        session, expense_id=expense.id, number=2, amount=5_000, due_date=date(2026, 10, 20)
+    )
+    _seed_installment(
+        session, expense_id=expense.id, number=1, amount=5_000, due_date=date(2026, 10, 10)
+    )
+
+    rows = InstallmentRepository(session).list_by_due_period(2026, 10)
+
+    assert [r.number for r in rows] == [1, 2]
+
+
+def test_list_by_due_period_crosses_year_boundary(session: Session) -> None:
+    """A December installment is not returned for January of the same year."""
+    expense = ExpenseRepository(session).add(_seed_base_expense(session))
+    _seed_installment(
+        session, expense_id=expense.id, number=1, amount=5_000, due_date=date(2026, 12, 10)
+    )
+    _seed_installment(
+        session, expense_id=expense.id, number=2, amount=5_000, due_date=date(2027, 1, 10)
+    )
+
+    assert len(InstallmentRepository(session).list_by_due_period(2026, 12)) == 1
+    assert len(InstallmentRepository(session).list_by_due_period(2027, 1)) == 1
+
+
+def test_list_by_due_period_empty_returns_empty_list(session: Session) -> None:
+    """A period with no installments due returns [] (never None)."""
+    assert InstallmentRepository(session).list_by_due_period(2026, 1) == []
+
+
+# --- ExpenseRepository.list_by_ids (Requirement 8.2) ----------------------
+#
+# Resolves the parent expenses of a set of installments in a single query,
+# avoiding N+1 lookups when building installment rows.
+
+
+def test_list_by_ids_returns_dict_keyed_by_id(session: Session) -> None:
+    """list_by_ids returns a dict mapping each id to its domain Expense."""
+    repo = ExpenseRepository(session)
+    first = repo.add(_seed_base_expense(session, name="Feira"))
+    second = repo.add(_seed_base_expense(session, name="Aluguel"))
+
+    result = repo.list_by_ids([first.id, second.id])
+
+    assert set(result.keys()) == {first.id, second.id}
+    assert result[first.id].name == "Feira"
+    assert result[second.id].name == "Aluguel"
+
+
+def test_list_by_ids_skips_missing_ids(session: Session) -> None:
+    """An id with no row is simply absent from the dict (no error)."""
+    repo = ExpenseRepository(session)
+    saved = repo.add(_seed_base_expense(session))
+
+    result = repo.list_by_ids([saved.id, 999])
+
+    assert set(result.keys()) == {saved.id}
+
+
+def test_list_by_ids_empty_input_returns_empty_dict(session: Session) -> None:
+    """An empty id list returns {} (never None)."""
+    assert ExpenseRepository(session).list_by_ids([]) == {}
+
+
+# --- PaymentRepository.total_paid_for_installments (Requirement 8.4) ------
+#
+# Returns the summed payment amount per installment id in a single GROUP BY
+# query. Installments with no payments map to 0, so the viewmodel can classify
+# status without a second lookup.
+
+
+def test_total_paid_for_installments_returns_sum_per_installment(
+    session: Session,
+) -> None:
+    """Each installment id maps to the sum of its payments."""
+    expense = ExpenseRepository(session).add(_seed_base_expense(session))
+    inst_repo = InstallmentRepository(session)
+    first = inst_repo.add(
+        Installment(expense_id=expense.id, number=1, amount=10_000, due_date=date(2026, 10, 10))
+    )
+    second = inst_repo.add(
+        Installment(expense_id=expense.id, number=2, amount=10_000, due_date=date(2026, 11, 10))
+    )
+    pay_repo = PaymentRepository(session)
+    pay_repo.add(Payment(installment_id=first.id, date=date(2026, 10, 5), amount=4_000))
+    pay_repo.add(Payment(installment_id=first.id, date=date(2026, 10, 6), amount=6_000))
+    pay_repo.add(Payment(installment_id=second.id, date=date(2026, 11, 1), amount=3_000))
+
+    totals = pay_repo.total_paid_for_installments([first.id, second.id])
+
+    assert totals == {first.id: 10_000, second.id: 3_000}
+
+
+def test_total_paid_for_installments_zeros_when_no_payments(session: Session) -> None:
+    """An installment with no payments maps to 0, not omitted."""
+    expense = ExpenseRepository(session).add(_seed_base_expense(session))
+    inst_repo = InstallmentRepository(session)
+    unpaid = inst_repo.add(
+        Installment(expense_id=expense.id, number=1, amount=10_000, due_date=date(2026, 10, 10))
+    )
+
+    totals = PaymentRepository(session).total_paid_for_installments([unpaid.id])
+
+    assert totals == {unpaid.id: 0}
+
+
+def test_total_paid_for_installments_empty_input_returns_empty_dict(
+    session: Session,
+) -> None:
+    """An empty id list returns {} (never None)."""
+    assert PaymentRepository(session).total_paid_for_installments([]) == {}

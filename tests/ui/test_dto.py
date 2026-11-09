@@ -20,6 +20,7 @@ from ui.dto import (
     FieldVisibility,
     InstallmentPreview,
     InstallmentPreviewLine,
+    InstallmentRow,
     PaymentMethodRef,
     PersonRef,
     SaveResult,
@@ -194,6 +195,46 @@ def test_expense_row_is_frozen() -> None:
     )
     with pytest.raises(FrozenInstanceError):
         row.name = "Outro"  # type: ignore[misc]
+
+
+# ---------------------------------------------------------------------------
+# InstallmentRow (Req 8.3) — installment-centric listing
+# ---------------------------------------------------------------------------
+
+
+def test_installment_row_carries_period_display_fields() -> None:
+    """InstallmentRow carries the expense name, plan position, amount and status."""
+    row = InstallmentRow(
+        name="Airbnb",
+        installment_label="4/12",
+        amount_display="R$ 41,67",
+        due_date_display="10/01/2027",
+        payment_method_label="Nubank",
+        category_label="Viagem",
+        status="Pendente",
+    )
+    assert row.name == "Airbnb"
+    assert row.installment_label == "4/12"
+    assert row.amount_display == "R$ 41,67"
+    assert row.due_date_display == "10/01/2027"
+    assert row.payment_method_label == "Nubank"
+    assert row.category_label == "Viagem"
+    assert row.status == "Pendente"
+
+
+def test_installment_row_is_frozen() -> None:
+    """InstallmentRow is immutable."""
+    row = InstallmentRow(
+        name="Airbnb",
+        installment_label="4/12",
+        amount_display="R$ 41,67",
+        due_date_display="10/01/2027",
+        payment_method_label="Nubank",
+        category_label="Viagem",
+        status="Pendente",
+    )
+    with pytest.raises(FrozenInstanceError):
+        row.status = "Pago"  # type: ignore[misc]
 
 
 # ---------------------------------------------------------------------------

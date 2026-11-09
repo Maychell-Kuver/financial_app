@@ -4,8 +4,8 @@
 
 Este documento especifica os requisitos da **Etapa 5 do roadmap** (`docs/arquitetura.md` §10):
 a camada `packages/ui` mínima em **PySide6**. O objetivo é a primeira UI funcional de ponta a
-ponta: **lançar um gasto** e **listar os gastos do mês**, dentro de uma **janela única
-master-detail**.
+ponta: **lançar um gasto** e **listar as parcelas que vencem no mês**, dentro de uma **janela
+única master-detail**.
 
 A `ui` fica entre o `desktop` (entrypoint) e as camadas `core` (regras) e `db` (persistência),
 respeitando a direção de dependência do projeto: `desktop → ui → core ← db`. Os **viewmodels**
@@ -34,7 +34,10 @@ convertida para centavos/ISO antes de chegar ao viewmodel.
   faz **um** `commit`; a `ui` é a dona do commit (os repositories só dão `flush`).
 - **Lançar gasto**: criar um `Expense` (ou grupo de gastos irmãos, se dividido) e suas
   `Installment`s calculadas, persistidos em uma única transação.
-- **Período**: par (ano_ref, mês_ref) selecionado no topo da janela.
+- **Período**: par (ano, mês) selecionado no topo da janela; na listagem, filtra as parcelas
+  cujo **vencimento** cai nesse mês (não o mês de referência do gasto).
+- **Listagem por parcela**: a tabela mostra uma linha por `Installment` vencendo no período,
+  não uma linha por gasto — assim a 4ª parcela de uma compra de junho aparece em setembro.
 - **Centavos / ISO**: unidades internas; conversão para `R$`/`DD/MM/YYYY` só na exibição.
 
 ---
@@ -184,26 +187,39 @@ purchases are recorded as sibling expenses with a common group.
 
 ---
 
-### Requirement 8: Listagem dos gastos do mês
+### Requirement 8: Listagem das parcelas do mês
 
-**User Story:** As a user, I want to see the expenses of the selected month in a table, so that I
-can review what was launched.
+**User Story:** As a user, I want to open a month and see every installment due that month —
+including the Nth installment of a purchase made months earlier — so that I know what falls due
+now without hunting through past months.
 
 #### Acceptance Criteria
 
-1. THE viewmodel SHALL provide the expenses for a given (ano, mês) using
-   `ExpenseRepository.list_by_period`, mapped to read-only Row DTOs.
-2. THE Row DTO SHALL carry, for display: nome, valor formatado em `R$`, forma de pagamento
-   (rótulo), categoria (rótulo), número de parcelas, e marcação de devedor quando `debtor_id`
-   estiver preenchido.
-3. WHEN the period has no expenses, THE viewmodel SHALL return an empty list and the view SHALL
-   show an empty table (no error).
-4. THE valor SHALL be rendered as reais with two decimals and the pt-BR style (e.g. `R$ 1.234,56`).
-5. THE mapping (Expense → Row DTO), including the reais formatting, SHALL be a pure function
-   covered by `tests/ui/`.
+1. THE listing SHALL be **installment-centric**: one row per `Installment` whose `due_date` falls
+   inside the selected (ano, mês), NOT one row per `Expense`. A 6x purchase made in June SHALL
+   appear as its 4th installment in September.
+2. THE `db` layer SHALL expose, additively (without changing existing signatures), a way to list
+   installments by due-date period (`InstallmentRepository.list_by_due_period(year, month)`),
+   ordered by due date then installment number, returning domain `Installment`s.
+3. THE Row DTO SHALL carry, for display: nome (do gasto), parcela (formato `"n/total"`), valor
+   da parcela em `R$`, vencimento em `DD/MM/YYYY`, forma de pagamento (rótulo), categoria
+   (rótulo), e status (`pago`/`pendente`/`vencido`).
+4. THE status SHALL be computed from the installment amount vs. total paid: **"pago"** when total
+   paid ≥ valor da parcela; **"vencido"** when em aberto e vencimento < hoje; **"pendente"** when
+   em aberto e vencimento ≥ hoje. The rule `total_paid >= amount` SHALL match
+   `core.services.installment_status.is_paid`.
+5. WHEN the period has no installments due, THE viewmodel SHALL return an empty list and the view
+   SHALL show an empty table (no error).
+6. THE valor SHALL be rendered as reais with two decimals and the pt-BR style (e.g. `R$ 1.234,56`).
+7. THE mapping (Installment + parent Expense labels + total paid → Row DTO), including the reais
+   formatting and status classification, SHALL be pure functions covered by `tests/ui/`.
+8. THE view MAY color rows by status (vermelho = vencido/aberto, verde = pago, per
+   `docs/arquitetura.md` §9); text status SHALL always be present regardless of coloring.
 
-> Nota de escopo v1: a listagem exibe **uma linha por parte** (gasto). O agrupamento por
-> `group_id` descrito em `docs/arquitetura.md` §6.4 fica para a etapa de relatórios.
+> Nota de escopo v1: o agrupamento por `group_id` (compra dividida como UMA linha,
+> `docs/arquitetura.md` §6.4) fica para a etapa de relatórios. A listagem por parcela NÃO
+> agrupa: cada parcela é sua própria linha, mesmo dentro de um gasto dividido (cada irmão
+> tem suas próprias parcelas).
 
 ---
 
