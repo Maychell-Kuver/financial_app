@@ -334,3 +334,40 @@ def test_save_result_defaults_are_independent_lists() -> None:
     second = SaveResult(ok=False)
     first.errors.append("boom")
     assert second.errors == []
+
+
+# ---------------------------------------------------------------------------
+# installment-value-mode: new DTO fields (Req 1.4, 2.2, 5.2, 8.2)
+# ---------------------------------------------------------------------------
+
+
+def test_expense_draft_value_type_defaults_to_total_and_is_mutable() -> None:
+    """value_type defaults to 'total' (legacy behavior) and can be switched."""
+    draft = _minimal_draft()
+    assert draft.value_type == "total"
+    draft.value_type = "installment"
+    assert draft.value_type == "installment"
+
+
+def test_expense_draft_current_installment_defaults_to_one_and_is_mutable() -> None:
+    """current_installment defaults to 1 (new purchase) and can be changed."""
+    draft = _minimal_draft()
+    assert draft.current_installment == 1
+    draft.current_installment = 4
+    assert draft.current_installment == 4
+
+
+def test_installment_preview_line_is_existing_defaults_false_and_frozen() -> None:
+    """is_existing defaults to False and the line stays immutable."""
+    line = InstallmentPreviewLine(
+        number=1, amount_centavos=10_000, due_date=date(2026, 10, 10)
+    )
+    assert line.is_existing is False
+    with pytest.raises(FrozenInstanceError):
+        line.is_existing = True  # type: ignore[misc]
+
+
+def test_field_visibility_show_value_type_defaults_false() -> None:
+    """show_value_type defaults to False so existing constructors stay valid."""
+    visibility = FieldVisibility(show_modality=True, show_debtor=False)
+    assert visibility.show_value_type is False

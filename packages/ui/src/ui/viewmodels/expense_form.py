@@ -51,7 +51,9 @@ def split_centavos(total_amount: int, total_installments: int) -> list[int]:
 
 
 def compute_visibility(
-    payment_method_type: str, category_requires_debtor: bool
+    payment_method_type: str,
+    category_requires_debtor: bool,
+    total_installments: int = 1,
 ) -> FieldVisibility:
     """Decide which optional form fields the view reveals for a selection.
 
@@ -62,15 +64,20 @@ def compute_visibility(
     (Requirement 4.4). The function is pure — no Qt, no DB — so the decision is
     testable in isolation (Requirement 4.5).
 
+    The value-type selector (installment vs total) shows exactly when
+    ``total_installments`` is greater than 1 (Requirements 1.1, 1.2, 8.2); the
+    default of 1 keeps it hidden for callers that do not pass the count.
+
     Example:
         >>> compute_visibility("card", True)
-        FieldVisibility(show_modality=True, show_debtor=True)
-        >>> compute_visibility("pix", False)
-        FieldVisibility(show_modality=False, show_debtor=False)
+        FieldVisibility(show_modality=True, show_debtor=True, show_value_type=False)
+        >>> compute_visibility("pix", False, 12)
+        FieldVisibility(show_modality=False, show_debtor=False, show_value_type=True)
     """
     return FieldVisibility(
         show_modality=(payment_method_type == "card"),
         show_debtor=category_requires_debtor,
+        show_value_type=(total_installments > 1),
     )
 
 
@@ -90,6 +97,12 @@ def _validation_reason(draft: ExpenseDraft) -> str | None:
         return f"Valor inválido: {draft.total_amount}. Informe um valor maior que zero."
     if draft.total_installments < 1:
         return f"Parcelas inválidas: {draft.total_installments}. Informe ao menos 1."
+    if not 1 <= draft.current_installment <= draft.total_installments:
+        return (
+            f"Parcela atual inválida: {draft.current_installment}"
+            f" de {draft.total_installments}."
+            f" Informe um valor entre 1 e {draft.total_installments}."
+        )
     return None
 
 
@@ -144,7 +157,10 @@ def _due_dates_for(draft: ExpenseDraft, card: CardRef | None) -> list[date]:
     following ref_month); every other method uses the matching due-date helper
     for the first line and advances month to month for the rest.
     """
-    if draft.payment_method_type == "card" and card is not None:
+    # Debit on a card settles like cash/pix, so it skips the credit due_day
+    # (card-management Req 8.4 / 10.6).
+    is_credit_card = draft.payment_method_type == "card" and draft.modality != "debit"
+    if is_credit_card and card is not None:
         return calculate_due_dates(
             draft.ref_month, draft.ref_year, draft.total_installments, _card_from_ref(card)
         )
@@ -152,13 +168,56 @@ def _due_dates_for(draft: ExpenseDraft, card: CardRef | None) -> list[date]:
     return _advance_months_from(first, draft.total_installments)
 
 
-def _build_summary(lines: tuple[InstallmentPreviewLine, ...]) -> str:
-    """Render the preview summary '{N}x de R$ {parcela} — 1ª em {DD/MM/YYYY}' (5.1)."""
+def _build_summary(
+    lines: tuple[InstallmentPreviewLine, ...],
+    value_type: str = "total",
+    current_installment: int = 1,
+) -> str:
+    """Render the preview summary with value-type and start-from variants.
+
+    Default: '{N}x de R$ {parcela} — 1ª em {DD/MM/YYYY}' (5.1). Installment mode
+    appends '(Total: R$ X)' (6.4); a start past the first uses
+    '— a partir da {N}ª em {data}' (6.6).
+
+    Example:
+        '12x de R$ 100,00 (Total: R$ 1.200,00) — a partir da 5ª em 10/02/2027'
+    """
     first = lines[0]
-    return (
-        f"{len(lines)}x de {centavos_to_reais_str(first.amount_centavos)}"
-        f" — 1ª em {date_to_br(first.due_date)}"
+    text = f"{len(lines)}x de {centavos_to_reais_str(first.amount_centavos)}"
+    if value_type == "installment":
+        # Installment mode has equal parts, so total = count × part (6.4).
+        text += f" (Total: {centavos_to_reais_str(len(lines) * first.amount_centavos)})"
+    if current_installment > 1:
+        start = lines[current_installment - 1]
+        return f"{text} — a partir da {current_installment}ª em {date_to_br(start.due_date)}"
+    return f"{text} — 1ª em {date_to_br(first.due_date)}"
+
+
+def _render_preview_line(line: InstallmentPreviewLine, total: int) -> str:
+    """Render one line: 'N/M — R$ X — DD/MM/YYYY', marked '✓ ... (paga)' if existing."""
+    base = (
+        f"{line.number}/{total}"
+        f" — {centavos_to_reais_str(line.amount_centavos)}"
+        f" — {date_to_br(line.due_date)}"
     )
+    if line.is_existing:
+        return f"✓ {base} (paga)"
+    return base
+
+
+def render_preview_text(preview: InstallmentPreview) -> str:
+    """Render a preview as multi-line text: summary + one line per installment.
+
+    Invalid previews yield only the reason (Requirements 6.1-6.3).
+
+    Example:
+        render_preview_text(preview) -> '12x de R$ 100,00 ...\\n1/12 — R$ 100,00 — 10/10/2026'
+    """
+    if not preview.valid:
+        return preview.summary
+    total = len(preview.lines)
+    body = "\n".join(_render_preview_line(line, total) for line in preview.lines)
+    return f"{preview.summary}\n{body}"
 
 
 def _check_name(draft: ExpenseDraft) -> str | None:
@@ -185,6 +244,23 @@ def _check_installments(draft: ExpenseDraft) -> str | None:
     return (
         f"Parcelas inválidas: {draft.total_installments}."
         " Informe ao menos 1 parcela."
+    )
+
+
+def _check_current_installment(draft: ExpenseDraft) -> str | None:
+    """Reject current_installment outside [1, total_installments] (Req 4.1, 4.2).
+
+    Skipped when total_installments < 1: `_check_installments` already reports
+    that case, and a range against an invalid total would double-report.
+    """
+    if draft.total_installments < 1:
+        return None
+    if 1 <= draft.current_installment <= draft.total_installments:
+        return None
+    return (
+        f"Parcela atual inválida: {draft.current_installment}"
+        f" de {draft.total_installments}."
+        f" Informe um valor entre 1 e {draft.total_installments}."
     )
 
 
@@ -236,6 +312,7 @@ _VALIDATION_RULES = (
     _check_name,
     _check_total_amount,
     _check_installments,
+    _check_current_installment,
     _check_ref_month,
     _check_required_date,
     _check_split,
@@ -268,9 +345,16 @@ def _draft_to_expense(draft: ExpenseDraft) -> Expense:
 def _persist_installments(
     session: Session, expense_id: int, preview: InstallmentPreview
 ) -> None:
-    """Insert one Installment per preview line, bound to the saved expense id."""
+    """Insert one Installment per non-existing preview line (Req 7.1).
+
+    Lines flagged ``is_existing`` are installments already paid before the
+    expense was registered; they keep their plan numbers (no renumbering, Req 7.2)
+    but are not persisted. Shared by the single and split paths.
+    """
     inst_repo = InstallmentRepository(session)
     for line in preview.lines:
+        if line.is_existing:
+            continue
         inst_repo.add(
             Installment(
                 expense_id=expense_id,
@@ -446,8 +530,16 @@ class ExpenseFormViewModel:
         except ValueError as exc:
             return _invalid(str(exc))
         amounts = split_centavos(draft.total_amount, draft.total_installments)
+        # The full plan 1..M is always previewed; lines before current_installment
+        # are flagged as already existing so save can skip them (Reqs 5.1, 5.3, 5.4).
         lines = tuple(
-            InstallmentPreviewLine(number=i + 1, amount_centavos=amount, due_date=due)
+            InstallmentPreviewLine(
+                number=i + 1,
+                amount_centavos=amount,
+                due_date=due,
+                is_existing=(i + 1 < draft.current_installment),
+            )
             for i, (amount, due) in enumerate(zip(amounts, due_dates))
         )
-        return InstallmentPreview(valid=True, lines=lines, summary=_build_summary(lines))
+        summary = _build_summary(lines, draft.value_type, draft.current_installment)
+        return InstallmentPreview(valid=True, lines=lines, summary=summary)

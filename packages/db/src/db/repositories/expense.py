@@ -53,3 +53,19 @@ class ExpenseRepository:
             .all()
         )
         return {row.id: model_to_expense(row) for row in rows}
+
+    def count_by_payment_method(self, payment_method_id: int) -> int:
+        """Return how many expenses are linked to a payment method.
+
+        Backs the "delete card" guard (Requirements 5.6, 5.3): a card whose
+        payment method still has expenses must not be removed.
+
+        Example:
+            >>> ExpenseRepository(session).count_by_payment_method(1)
+            3
+        """
+        return (
+            self._session.query(ExpenseModel)
+            .filter(ExpenseModel.payment_method_id == payment_method_id)
+            .count()
+        )

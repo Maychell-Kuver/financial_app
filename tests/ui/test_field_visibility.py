@@ -12,6 +12,8 @@ full matrix: payment method type (card vs non-card) × category.requires_debtor
 """
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from ui.dto import FieldVisibility
 from ui.viewmodels.expense_form import compute_visibility
@@ -70,3 +72,54 @@ def test_only_card_type_shows_modality(payment_method_type: str) -> None:
     )
 
     assert visibility.show_modality is False
+
+
+# ---------------------------------------------------------------------------
+# Value-type selector visibility: pure function of total_installments.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("total_installments", [1, 2, 12])
+@pytest.mark.parametrize("payment_method_type", ["card", "pix", "boleto", "cash"])
+@pytest.mark.parametrize("requires_debtor", [True, False])
+def test_value_type_visible_only_above_one_installment(
+    total_installments: int, payment_method_type: str, requires_debtor: bool
+) -> None:
+    """show_value_type == (total_installments > 1) across the whole matrix (1.1, 1.2)."""
+    visibility = compute_visibility(
+        payment_method_type=payment_method_type,
+        category_requires_debtor=requires_debtor,
+        total_installments=total_installments,
+    )
+
+    assert visibility.show_value_type == (total_installments > 1)
+
+
+def test_value_type_hidden_when_total_installments_omitted() -> None:
+    """Calls without the new parameter keep the selector hidden (backward compat)."""
+    visibility = compute_visibility("card", True)
+
+    assert visibility.show_value_type is False
+
+
+# Feature: installment-value-mode, Property 3: Visibilidade do seletor é função
+# pura de total_installments
+@settings(max_examples=100)
+@given(
+    total_installments=st.integers(min_value=1, max_value=1000),
+    payment_method_type=st.sampled_from(["card", "pix", "boleto", "cash", "debit"]),
+    requires_debtor=st.booleans(),
+)
+def test_property_value_type_visibility_is_pure_function_of_installments(
+    total_installments: int, payment_method_type: str, requires_debtor: bool
+) -> None:
+    """**Validates: Requirements 1.1, 1.2, 8.2**"""
+    first = compute_visibility(
+        payment_method_type, requires_debtor, total_installments
+    )
+    second = compute_visibility(
+        "pix", False, total_installments
+    )
+
+    assert first.show_value_type == (total_installments > 1)
+    assert first.show_value_type == second.show_value_type

@@ -182,3 +182,68 @@ def test_split_each_sibling_has_its_own_installments(
             installments = inst_repo.list_by_expense(sibling.id)
             assert len(installments) == draft.total_installments
             assert sum(inst.amount for inst in installments) == sibling.total_amount
+
+
+def _in_progress_split_draft(
+    ids: tuple[int, int, int, list[int]], value_type: str = "total"
+) -> ExpenseDraft:
+    """Split draft of 12 installments already at the 5th (total 360_000 → 120_000 each)."""
+    person_id, category_id, pm_id, debtor_ids = ids
+    draft = _split_pix_draft(person_id, category_id, pm_id, debtor_ids)
+    draft.total_amount = 360_000
+    draft.total_installments = 12
+    draft.current_installment = 5
+    draft.value_type = value_type  # type: ignore[assignment]
+    return draft
+
+
+def test_split_from_fifth_each_sibling_persists_only_remaining_installments(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Every sibling stores installments 5..12 (original numbers) only (Req 7.6, 8.6)."""
+    ids = _seed_split_prerequisites(session_factory)
+    draft = _in_progress_split_draft(ids)
+
+    result = ExpenseFormViewModel(session_factory).save(draft)
+
+    assert result.ok is True
+    with unit_of_work(session_factory) as session:
+        siblings = ExpenseRepository(session).list_by_period(2026, 9)
+        assert len(siblings) == 3
+        inst_repo = InstallmentRepository(session)
+        for sibling in siblings:
+            installments = inst_repo.list_by_expense(sibling.id)
+            assert sorted(i.number for i in installments) == list(range(5, 13))
+
+
+def test_split_from_fifth_keeps_full_part_total_and_installment_count(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Each sibling's total_amount is the full total of its part, M stays 12."""
+    ids = _seed_split_prerequisites(session_factory)
+    draft = _in_progress_split_draft(ids)
+
+    ExpenseFormViewModel(session_factory).save(draft)
+
+    with unit_of_work(session_factory) as session:
+        siblings = ExpenseRepository(session).list_by_period(2026, 9)
+
+    assert [sib.total_amount for sib in siblings] == [120_000] * 3
+    assert {sib.total_installments for sib in siblings} == {12}
+
+
+def test_split_from_fifth_installment_value_type_persists_equal_amounts(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """value_type is shared by the parts: equal parcels of 10_000 in every sibling."""
+    ids = _seed_split_prerequisites(session_factory)
+    draft = _in_progress_split_draft(ids, value_type="installment")
+
+    ExpenseFormViewModel(session_factory).save(draft)
+
+    with unit_of_work(session_factory) as session:
+        inst_repo = InstallmentRepository(session)
+        for sibling in ExpenseRepository(session).list_by_period(2026, 9):
+            installments = inst_repo.list_by_expense(sibling.id)
+            assert {i.amount for i in installments} == {10_000}
+            assert len(installments) == 8

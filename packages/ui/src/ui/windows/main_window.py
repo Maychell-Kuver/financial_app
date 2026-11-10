@@ -11,6 +11,8 @@ Serves Requirement 9.1 (selector + table + action bar), 9.2 (reload on period
 change), 9.5 (defaults to the current period) and 10.1 (pt-BR button label).
 """
 
+import json
+import logging
 from typing import Protocol
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -21,10 +23,12 @@ from ui.dto import InstallmentRow
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.month_selector import MonthSelector
+from ui.windows.cards_dialog import CardsDialog
 from ui.windows.expense_dialog import ExpenseDialog
 
 from PySide6.QtWidgets import (
     QDialog,
+    QHBoxLayout,
     QMainWindow,
     QPushButton,
     QTableWidget,
@@ -53,6 +57,22 @@ class _DialogFactory(Protocol):
     """
 
     def __call__(self) -> _Dialog: ...
+
+
+class _CardsDialogFactory(Protocol):
+    """A zero-argument factory building the cards dialog on demand.
+
+    The real factory returns a ``CardsDialog`` parented to the window; tests
+    inject a factory returning a stub so no real modal opens under offscreen.
+    """
+
+    def __call__(self) -> _Dialog: ...
+
+
+logger = logging.getLogger(__name__)
+
+_CARDS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de cartões."
+_CARDS_FAILURE_TIMEOUT_MS = 5000
 
 _COLUMN_HEADERS = (
     "Nome",
@@ -108,22 +128,29 @@ class MainWindow(QMainWindow):
         self,
         session_factory: sessionmaker[Session] | None = None,
         dialog_factory: _DialogFactory | None = None,
+        cards_dialog_factory: _CardsDialogFactory | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
         ``dialog_factory`` is injected so tests drive the launch flow without
         opening a real modal; it defaults to building a real ``ExpenseDialog``
-        parented to this window.
+        parented to this window. ``cards_dialog_factory`` does the same for the
+        "Cartões" button, defaulting to a real ``CardsDialog``.
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
         self._dialog_factory = dialog_factory or self._default_dialog_factory
+        self._cards_dialog_factory = (
+            cards_dialog_factory or self._default_cards_dialog_factory
+        )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
         self.launch_button = QPushButton("Lançar gasto", self)
+        self.cards_button = QPushButton("Cartões", self)
         self._build_layout()
         self.selector.period_changed.connect(self._reload)
         self.launch_button.clicked.connect(self._open_expense_dialog)
+        self.cards_button.clicked.connect(self._open_cards_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     def _default_dialog_factory(self) -> _Dialog:
@@ -143,6 +170,50 @@ class MainWindow(QMainWindow):
                 self.selector.selected_year(), self.selector.selected_month()
             )
 
+    def _default_cards_dialog_factory(self) -> _Dialog:
+        """Build the real cards dialog parented to this window."""
+        return CardsDialog(self._session_factory, parent=self)
+
+    def _open_cards_dialog(self) -> None:
+        """Open the cards dialog; reload the selected period once it closes.
+
+        Cards may have changed regardless of how the dialog was dismissed, so
+        any normal close reloads. If building or running the dialog raises, the
+        failure is reported and no reload happens (Requirement 7.4-7.6).
+        """
+        try:
+            self._cards_dialog_factory().exec()
+        except Exception as exc:
+            self._report_cards_dialog_failure(exc)
+            return
+        self._reload(self.selector.selected_year(), self.selector.selected_month())
+
+    def _report_cards_dialog_failure(self, exc: Exception) -> None:
+        """Log the failure as JSON and tell the user in the status bar.
+
+        Example: ``{"event": "cards_dialog_failed", "error": "RuntimeError"}``.
+        """
+        logger.error(
+            json.dumps({"event": "cards_dialog_failed", "error": type(exc).__name__})
+        )
+        self.statusBar().showMessage(
+            _CARDS_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
+        )
+
+    def _build_button_bar(self) -> QWidget:
+        """Build the action bar: "Lançar gasto" with "Cartões" right next to it.
+
+        Returns a container widget (not a bare layout) so the buttons have a
+        parent widget whose ``layout()`` is the horizontal bar.
+        """
+        container = QWidget(self)
+        bar = QHBoxLayout(container)
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.addWidget(self.launch_button)
+        bar.addWidget(self.cards_button)
+        bar.addStretch()
+        return container
+
     def _build_table(self) -> QTableWidget:
         """Create the installments table with its pt-BR column headers."""
         table = QTableWidget(0, len(_COLUMN_HEADERS), self)
@@ -155,7 +226,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(central)
         layout.addWidget(self.selector)
         layout.addWidget(self.table)
-        layout.addWidget(self.launch_button)
+        layout.addWidget(self._build_button_bar())
         self.setCentralWidget(central)
 
     def _reload(self, year: int, month: int) -> None:

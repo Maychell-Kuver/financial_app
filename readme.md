@@ -113,6 +113,36 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 
 - Categorias (com flag `requires_debtor`), pessoas, formas de pagamento e cartões
 
+### Cartões
+
+O botão **Cartões** fica na janela principal, ao lado de **Lançar gasto**, e abre a
+lista de cartões cadastrados (ordenada por apelido, sem distinguir maiúsculas de minúsculas).
+Ao fechar a janela, a tabela de gastos do período é recarregada.
+
+- **Criar**: botão "Novo cartão"; informe apelido, banco, dia de fechamento e dia de vencimento
+- **Editar**: selecione o cartão e use "Editar"; o formulário abre preenchido. Trocar o apelido
+  não afeta os gastos já lançados (o vínculo é por `id`)
+- **Excluir**: selecione o cartão e use "Excluir"; há confirmação explícita antes de remover
+
+Regras de validação:
+
+- Apelido e banco: texto de 1 a 50 caracteres, contados após remover espaços das extremidades
+- Dia de fechamento e dia de vencimento: números inteiros de 1 a 31
+- Apelido único, sem distinção de maiúsculas/minúsculas, entre todas as formas de pagamento
+  (um cartão "Nubank" conflita com "nubank" e também com uma forma de pagamento de mesmo nome)
+- Valor inválido mantém o formulário aberto, preserva o que foi digitado e mostra a mensagem em português
+
+Exclusão bloqueada: um cartão com gastos vinculados não pode ser excluído. A mensagem informa o
+apelido e a quantidade de gastos; nada é removido.
+
+Integração com o lançamento de gasto: o cartão passa a aparecer no combo "Forma de pagamento".
+Ao selecioná-lo, aparece o seletor crédito/débito:
+
+- **Crédito**: o preview de parcelas usa o dia de vencimento do cartão
+- **Débito**: usa a data da compra
+
+Criar, editar e excluir cartões atualiza o combo sem reiniciar o programa.
+
 ## Princípios de UX
 
 - Tipografia 12pt+, botões largos, linguagem leiga (sem jargão contábil)

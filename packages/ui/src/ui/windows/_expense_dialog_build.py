@@ -35,6 +35,12 @@ if TYPE_CHECKING:
 
 _MODALITIES: tuple[tuple[str, str], ...] = (("Crédito", "credit"), ("Débito", "debit"))
 
+# Combo entries for the value-type selector (first entry is the default).
+_VALUE_TYPES: tuple[tuple[str, str], ...] = (
+    ("Valor da parcela", "installment"),
+    ("Valor total", "total"),
+)
+
 
 @dataclass(frozen=True)
 class DialogReferences:
@@ -89,12 +95,34 @@ def _build_modality_combo(dialog: "ExpenseDialog") -> QComboBox:
     return combo
 
 
+def _build_value_type_combo(dialog: "ExpenseDialog") -> QComboBox:
+    """Create the 'installment value' / 'total value' selector keyed by its code."""
+    combo = QComboBox(dialog)
+    for label, code in _VALUE_TYPES:
+        combo.addItem(label, code)
+    return combo
+
+
+def _attach_installment_mode_widgets(dialog: "ExpenseDialog") -> None:
+    """Create the value-type selector and the current-installment spin.
+
+    The spin starts at range 1..1 because M defaults to 1; the dialog widens the
+    maximum whenever the installments spin changes.
+    """
+    dialog.value_type_label = QLabel("Tipo de valor", dialog)
+    dialog.value_type_combo = _build_value_type_combo(dialog)
+    dialog.current_installment_spin = QSpinBox(dialog)
+    dialog.current_installment_spin.setRange(1, 1)
+    dialog.current_installment_spin.setValue(1)
+
+
 def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     """Create every widget and attach it to the dialog as a named attribute."""
     dialog.name_edit = QLineEdit(dialog)
     dialog.amount_edit = QLineEdit(dialog)
     dialog.installments_spin = QSpinBox(dialog)
     dialog.installments_spin.setRange(1, 360)
+    _attach_installment_mode_widgets(dialog)
     dialog.purchase_date_edit = QLineEdit(dialog)
     dialog.due_date_edit = QLineEdit(dialog)
     dialog.person_combo = _build_person_combo(dialog, refs)
@@ -118,6 +146,8 @@ def _lay_out_form(dialog: "ExpenseDialog") -> None:
     form.addRow("Nome", dialog.name_edit)
     form.addRow("Valor (R$)", dialog.amount_edit)
     form.addRow("Parcelas", dialog.installments_spin)
+    form.addRow("Parcela atual", dialog.current_installment_spin)
+    form.addRow(dialog.value_type_label, dialog.value_type_combo)
     form.addRow("Pessoa", dialog.person_combo)
     form.addRow("Categoria", dialog.category_combo)
     form.addRow("Forma de pagamento", dialog.payment_method_combo)
@@ -193,16 +223,18 @@ def draft_from_dialog(
     user_due_date = _parse_optional_date(dialog.due_date_edit.text())
     reference = purchase_date or user_due_date or date.today()
     requires_debtor = _requires_debtor(dialog, refs)
+    total_installments = dialog.installments_spin.value()
+    value_type = _value_type_of(dialog, total_installments)
     return ExpenseDraft(
         name=dialog.name_edit.text(),
-        total_amount=reais_str_to_centavos(dialog.amount_edit.text()),
+        total_amount=_full_total_of(dialog, value_type, total_installments),
         ref_month=reference.month,
         ref_year=reference.year,
         person_id=dialog.person_combo.currentData(),
         category_id=dialog.category_combo.currentData(),
         payment_method_id=method.id,
         payment_method_type=method.type,
-        total_installments=dialog.installments_spin.value(),
+        total_installments=total_installments,
         purchase_date=purchase_date,
         user_due_date=user_due_date,
         modality=_modality_of(dialog, method.type),
@@ -210,4 +242,34 @@ def draft_from_dialog(
         split=False,
         split_debtor_ids=[],
         card=card,
+        value_type=value_type,
+        current_installment=_current_installment_of(dialog),
     )
+
+
+def _value_type_of(
+    dialog: "ExpenseDialog", total_installments: int
+) -> Literal["installment", "total"]:
+    """Return 'installment' or 'total'; 'total' whenever the combo is hidden (M == 1)."""
+    if total_installments <= 1:
+        return "total"
+    return dialog.value_type_combo.currentData()
+
+
+def _full_total_of(
+    dialog: "ExpenseDialog", value_type: str, total_installments: int
+) -> int:
+    """Convert the entered amount to the full purchase total in centavos.
+
+    Boundary conversion (Req 1.5): in installment mode the entered value is
+    per-installment, so the draft carries value x M; otherwise it is the total.
+    """
+    entered = reais_str_to_centavos(dialog.amount_edit.text())
+    if value_type == "installment":
+        return entered * total_installments
+    return entered
+
+
+def _current_installment_of(dialog: "ExpenseDialog") -> int:
+    """Return the starting installment number chosen in the spinbox."""
+    return dialog.current_installment_spin.value()

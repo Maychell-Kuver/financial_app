@@ -5,20 +5,36 @@ pure core.domain dataclasses and the db.models ORM objects. The core never
 imports SQLAlchemy; this package is the only place the two sides meet.
 """
 
-from db.repositories.card import CardRepository
+from db.repositories.card import CARD_DAY_MAX, CARD_DAY_MIN, CardRepository
 from db.repositories.category import CategoryRepository
+from db.repositories.errors import (
+    DuplicatePaymentMethodNameError,
+    InvalidRecordValueError,
+    PaymentMethodInUseError,
+    RecordNotFoundError,
+)
 from db.repositories.expense import ExpenseRepository
 from db.repositories.installment import InstallmentRepository
 from db.repositories.payment import PaymentRepository
-from db.repositories.payment_method import PaymentMethodRepository
+from db.repositories.payment_method import (
+    PAYMENT_METHOD_NAME_MAX_LENGTH,
+    PaymentMethodRepository,
+)
 from db.repositories.person import PersonRepository
 
 __all__ = [
+    "CARD_DAY_MAX",
+    "CARD_DAY_MIN",
+    "PAYMENT_METHOD_NAME_MAX_LENGTH",
     "CardRepository",
     "CategoryRepository",
+    "DuplicatePaymentMethodNameError",
     "ExpenseRepository",
     "InstallmentRepository",
+    "InvalidRecordValueError",
     "PaymentRepository",
+    "PaymentMethodInUseError",
     "PaymentMethodRepository",
     "PersonRepository",
+    "RecordNotFoundError",
 ]

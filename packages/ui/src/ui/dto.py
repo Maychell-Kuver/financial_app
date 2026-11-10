@@ -67,6 +67,8 @@ class FieldVisibility:
 
     show_modality: bool  # payment method type == 'card'
     show_debtor: bool  # selected category requires a debtor
+    # total_installments > 1; defaulted so existing constructors stay valid
+    show_value_type: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,8 @@ class InstallmentPreviewLine:
     number: int
     amount_centavos: int
     due_date: date
+    # True for installments already paid before registering (ordinal < current)
+    is_existing: bool = False
 
 
 @dataclass(frozen=True)
@@ -152,6 +156,11 @@ class ExpenseDraft:
     split: bool
     split_debtor_ids: list[int]  # used only when split=True
     card: CardRef | None  # present when the payment method is a card
+    # How the typed amount is interpreted; the view converts "installment" to a
+    # total before building the draft. Default keeps the legacy "total" flow.
+    value_type: Literal["installment", "total"] = "total"
+    # Which installment the user is currently on (1 = new purchase).
+    current_installment: int = 1
 
 
 @dataclass
@@ -165,3 +174,79 @@ class SaveResult:
     ok: bool
     expense_id: int | None = None
     errors: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CardRow:
+    """A card as listed in CardsDialog (read side).
+
+    Example:
+        >>> CardRow(1, 1, "Nubank", "Nu", 3, 10).nickname
+        'Nubank'
+    """
+
+    id: int
+    payment_method_id: int
+    nickname: str
+    bank: str
+    closing_day: int
+    due_day: int
+
+
+@dataclass(frozen=True)
+class CardFormValues:
+    """Raw text typed in CardFormDialog. All four fields arrive as str.
+
+    Example:
+        >>> CardFormValues(" Nubank ", "Nu", "3", "10").due_day
+        '10'
+    """
+
+    nickname: str
+    bank: str
+    closing_day: str
+    due_day: str
+
+
+CardFieldName = Literal["nickname", "bank", "closing_day", "due_day"]
+
+
+@dataclass(frozen=True)
+class CardFieldError:
+    """A validation failure attached to one field.
+
+    ``message`` is pt-BR and contains the received value and expected format.
+
+    Example:
+        >>> CardFieldError("bank", "Banco inválido").field
+        'bank'
+    """
+
+    field: CardFieldName
+    message: str
+
+
+@dataclass(frozen=True)
+class CardOperationResult:
+    """Outcome of create/update/delete.
+
+    ok=True  -> card_id set for create/update, None for delete.
+    ok=False -> field_errors (validation, duplicate) and/or message (others).
+
+    Example:
+        >>> CardOperationResult(ok=False, message="Falha").messages
+        ['Falha']
+    """
+
+    ok: bool
+    card_id: int | None = None
+    field_errors: tuple[CardFieldError, ...] = ()
+    message: str | None = None
+
+    @property
+    def messages(self) -> list[str]:
+        """Every user-facing message, field errors first, for error_label."""
+        texts = [error.message for error in self.field_errors]
+        if self.message is not None:
+            texts.append(self.message)
+        return texts

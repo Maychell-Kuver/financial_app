@@ -15,6 +15,9 @@ marked without debtors.
 
 from datetime import date
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from ui.dto import ExpenseDraft
 from ui.viewmodels.expense_form import ExpenseFormViewModel
 
@@ -222,3 +225,61 @@ def test_multiple_failures_accumulate() -> None:
     )
 
     assert len(errors) == 4
+
+
+# ---------------------------------------------------------------------------
+# current_installment outside 1..total_installments (installment-value-mode,
+# Requirements 4.1, 4.2)
+# ---------------------------------------------------------------------------
+
+
+def test_current_installment_above_total_is_rejected_with_both_values() -> None:
+    """13 of 12 is rejected with the exact pt-BR message naming both values."""
+    errors = _validate(total_installments=12, current_installment=13)
+
+    assert errors == ["Parcela atual inválida: 13 de 12. Informe um valor entre 1 e 12."]
+
+
+def test_current_installment_zero_is_rejected_with_both_values() -> None:
+    """0 of 12 is rejected and the message names 0 and 12."""
+    errors = _validate(total_installments=12, current_installment=0)
+
+    assert len(errors) == 1
+    assert "0" in errors[0] and "12" in errors[0]
+
+
+def test_current_installment_inside_range_is_accepted() -> None:
+    """1, 5 and 12 of 12 produce no current-installment error."""
+    for current in (1, 5, 12):
+        assert _validate(total_installments=12, current_installment=current) == []
+
+
+def test_current_installment_rule_does_not_duplicate_invalid_installments() -> None:
+    """With total_installments < 1 only the installments rule reports."""
+    errors = _validate(total_installments=0, current_installment=1)
+
+    assert len(errors) == 1
+    assert "Parcelas inválidas" in errors[0]
+
+
+# Feature: installment-value-mode, Property 7: Current installment validation
+# names both values.
+# **Validates: Requirements 4.1, 4.2**
+@settings(max_examples=100)
+@given(
+    total=st.integers(min_value=1, max_value=60),
+    current=st.integers(min_value=-5, max_value=120),
+)
+def test_property_current_installment_error_iff_out_of_range(
+    total: int, current: int
+) -> None:
+    """An error mentioning both values appears iff current is outside 1..total."""
+    errors = _validate(total_installments=total, current_installment=current)
+    current_errors = [e for e in errors if "Parcela atual" in e]
+
+    if 1 <= current <= total:
+        assert current_errors == []
+        return
+    assert len(current_errors) == 1
+    assert str(current) in current_errors[0]
+    assert str(total) in current_errors[0]

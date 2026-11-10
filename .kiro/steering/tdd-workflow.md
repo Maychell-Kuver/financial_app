@@ -49,3 +49,22 @@ e confirme que nenhuma asserção foi tocada.
 - [ ] Suíte inteira verde de novo, incluindo os testes antigos (sem regressão)
 - [ ] Nenhum teste existente foi apagado ou enfraquecido
 - [ ] Versão bumpada e lockfile atualizado quando aplicável
+
+## Testes primeiro (sem exceção)
+
+- **(a) Testes sempre antes da implementação.** Todo teste é criado antes de qualquer
+  código de produção que ele exercite.
+- **(b) RED obrigatório.** Os testes novos devem ser executados (`uv run pytest`) e
+  falhar pelo motivo certo (import inexistente, asserção não satisfeita) antes de
+  qualquer código de produção ser escrito.
+- **(c) GREEN depois.** Só então as funções corretas são adicionadas, até os testes
+  passarem.
+- **(d) Nenhuma exceção à ordem.** Vale para funções pequenas, correções rápidas e
+  código "trivial": a ordem teste, RED, implementação, GREEN nunca é invertida.
+
+### Features com várias tasks
+
+Quando uma feature é dividida em várias tasks, escreva PRIMEIRO toda a suíte de testes
+da feature (RED completo) e rode `uv run pytest` como checkpoint, confirmando que os
+testes novos falham pelo motivo certo. Só depois comece a implementar, task a task,
+até a suíte ficar verde.

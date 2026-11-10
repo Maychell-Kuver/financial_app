@@ -17,7 +17,11 @@ from datetime import date
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import CardRef, ExpenseDraft, PaymentMethodRef, SaveResult
-from ui.viewmodels.expense_form import ExpenseFormViewModel, compute_visibility
+from ui.viewmodels.expense_form import (
+    ExpenseFormViewModel,
+    compute_visibility,
+    render_preview_text,
+)
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.windows._expense_dialog_build import DialogReferences, build_form
 
@@ -69,12 +73,24 @@ class ExpenseDialog(QDialog):
         self.payment_method_combo.currentIndexChanged.connect(self._on_fields_changed)
         self.category_combo.currentIndexChanged.connect(self.refresh_visibility)
         self.amount_edit.textChanged.connect(self.refresh_preview)
-        self.installments_spin.valueChanged.connect(self.refresh_preview)
+        self.installments_spin.valueChanged.connect(self._on_installments_changed)
+        self.current_installment_spin.valueChanged.connect(self.refresh_preview)
+        self.value_type_combo.currentIndexChanged.connect(self.refresh_preview)
+        self.modality_combo.currentIndexChanged.connect(self.refresh_preview)
         self.button_box.accepted.connect(self.on_accept)
         self.button_box.rejected.connect(self.reject)
 
     def _on_fields_changed(self) -> None:
         """A payment-method change affects both visibility and the preview."""
+        self.refresh_visibility()
+        self.refresh_preview()
+
+    def _on_installments_changed(self, total_installments: int) -> None:
+        """Keep the current-installment range 1..M, then refresh the dependents."""
+        spin = self.current_installment_spin
+        spin.setMaximum(max(1, total_installments))
+        if spin.value() > spin.maximum():
+            spin.setValue(spin.maximum())
         self.refresh_visibility()
         self.refresh_preview()
 
@@ -113,8 +129,12 @@ class ExpenseDialog(QDialog):
         method = self._selected_payment_method()
         payment_type = method.type if method is not None else ""
         visibility = compute_visibility(
-            payment_type, self._category_requires_debtor()
+            payment_type,
+            self._category_requires_debtor(),
+            self.installments_spin.value(),
         )
+        self.value_type_label.setVisible(visibility.show_value_type)
+        self.value_type_combo.setVisible(visibility.show_value_type)
         self.modality_label.setVisible(visibility.show_modality)
         self.modality_combo.setVisible(visibility.show_modality)
         self.debtor_label.setVisible(visibility.show_debtor)
@@ -127,7 +147,7 @@ class ExpenseDialog(QDialog):
             self.preview_label.setText("")
             return
         preview = self._viewmodel.build_preview(draft, draft.card)
-        self.preview_label.setText(preview.summary)
+        self.preview_label.setText(render_preview_text(preview))
 
     def on_accept(self) -> None:
         """Validate and save the draft; show errors instead of crashing.

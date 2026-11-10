@@ -1,0 +1,325 @@
+{
+  "pbtResults": {
+    "2.1 Escrever property test para visibilidade do seletor de tipo de valor": {
+      "status": "passed",
+      "lastRunTimestamp": 1794275288083
+    },
+    "3.1 Escrever property test para o plano completo e `is_existing`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794275678554
+    },
+    "3.3 Escrever property test para os valores das parcelas por tipo de valor": {
+      "status": "passed",
+      "lastRunTimestamp": 1794276096637
+    },
+    "5.1 Escrever property test para a validação da parcela atual": {
+      "status": "passed",
+      "lastRunTimestamp": 1794276327572
+    },
+    "7.1.1 Escrever property test para a conversão de valor": {
+      "status": "passed",
+      "lastRunTimestamp": 1794276916118
+    }
+  },
+  "executionHistory": {
+    "1. (RED→GREEN) Novos campos nos DTOs (`ui/dto.py`)": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915213
+      },
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274923848
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275053898
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275168725
+      }
+    ],
+    "2.1 Escrever property test para visibilidade do seletor de tipo de valor": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915398
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275172559
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275297255
+      }
+    ],
+    "3.1 Escrever property test para o plano completo e `is_existing`": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915496
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275303842
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275699197
+      }
+    ],
+    "3.2 Escrever property test para vencimentos do plano completo": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915631
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275702507
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275964702
+      }
+    ],
+    "3.3 Escrever property test para os valores das parcelas por tipo de valor": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915732
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275967321
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276108182
+      }
+    ],
+    "3.4 Escrever property test para resumo e preview inválido": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915812
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276111977
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276239660
+      }
+    ],
+    "4.1 Escrever property test para a renderização multi-linha": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915876
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276440096
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276705025
+      }
+    ],
+    "5.1 Escrever property test para a validação da parcela atual": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915934
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276243910
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276335370
+      }
+    ],
+    "6.1 Testes de `save` sem split em `tests/ui/test_save_no_split.py`": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274915998
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276339057
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276436019
+      }
+    ],
+    "6.2 Testes de `save` com split em `tests/ui/test_save_split.py`": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274916054
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276440172
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276704534
+      }
+    ],
+    "7.1.1 Escrever property test para a conversão de valor": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274916166
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276709589
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276962729
+      }
+    ],
+    "7.2 Widgets, layout, sinais, visibilidade e preview em `ExpenseDialog`": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274916229
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276965816
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277074594
+      }
+    ],
+    "8.1 Garantir que todos os testes passam": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274916287
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277216443
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277219620
+      }
+    ],
+    "8.2 Bump de versão e lockfile": [
+      {
+        "executionId": "b29f1a80-0c85-4465-a1c3-cffb0057cbc0",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794274916346
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277084228
+      },
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277211431
+      }
+    ],
+    "2. (RED→GREEN) `compute_visibility` com `total_installments`": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794275297409
+      }
+    ],
+    "3. (RED→GREEN) `build_preview`: `is_existing`, resumo e validação de faixa": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276239730
+      }
+    ],
+    "5. (RED→GREEN) Regra de validação `_check_current_installment`": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276335434
+      }
+    ],
+    "6. (RED→GREEN) Persistência apenas das parcelas restantes": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276704613
+      }
+    ],
+    "4. (RED→GREEN) Função pura `render_preview_text`": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276705079
+      }
+    ],
+    "7.1 Conversão em `draft_from_dialog` (função testável sem regras de Qt na lógica)": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794276962842
+      }
+    ],
+    "7. (RED→GREEN) Diálogo: widgets, conversão na borda, sinais e preview": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277074725
+      }
+    ],
+    "8. Checkpoint, suíte completa e versionamento": [
+      {
+        "executionId": "0ffaacd0-7278-407a-8b54-fceb014abc56",
+        "chatSessionId": "sess_f95c13a7-bcdc-43e7-a7b2-bba96086c16b",
+        "timestamp": 1794277219732
+      }
+    ]
+  }
+}

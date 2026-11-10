@@ -1,0 +1,4 @@
+# Baseline atualizado: excecao aprovada pelo usuario ao Req 8.9 (modality_combo -> refresh_preview; debito em _due_dates_for).
+8ba7c45b0843f6e5d9946f12fe4840e1f2f38ee3840f258174926f1b666f3c4b packages/ui/src/ui/windows/expense_dialog.py
+b99eecda12d1ddd78ae1d88d86ce788224863db3b200df130075051e5076f62b packages/ui/src/ui/windows/_expense_dialog_build.py
+46a1e164aef1df22a5e75565ad54a8a31868d4427072e10448ece1d7e42cab1a packages/ui/src/ui/viewmodels/expense_form.py

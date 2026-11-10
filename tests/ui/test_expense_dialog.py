@@ -164,3 +164,102 @@ def test_live_preview_updates_on_amount_change(
     dialog.refresh_preview()
 
     assert "3x" in dialog.preview_label.text()
+
+
+def _pix_dialog(session_factory: sessionmaker[Session]) -> ExpenseDialog:
+    """Build a dialog on the Pix method with a purchase date in the current month."""
+    ids = _seed_references(session_factory)
+    today = date.today()
+    dialog = ExpenseDialog(session_factory=session_factory)
+    _select_combo_by_data(dialog.payment_method_combo, ids["pix_id"])
+    dialog.purchase_date_edit.setText(f"15/{today.month:02d}/{today.year}")
+    return dialog
+
+
+def test_value_type_combo_visible_only_with_multiple_installments(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """The value-type selector shows for M > 1 and hides for M == 1 (Req 1.1, 1.2)."""
+    dialog = _pix_dialog(session_factory)
+
+    dialog.installments_spin.setValue(1)
+    assert not dialog.value_type_combo.isVisibleTo(dialog)
+    assert not dialog.value_type_label.isVisibleTo(dialog)
+
+    dialog.installments_spin.setValue(2)
+    assert dialog.value_type_combo.isVisibleTo(dialog)
+    assert dialog.value_type_label.isVisibleTo(dialog)
+
+
+def test_value_type_combo_defaults_to_installment_value(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """The default entry is 'Valor da parcela' at index 0 (Req 1.3)."""
+    dialog = _pix_dialog(session_factory)
+
+    assert dialog.value_type_combo.currentIndex() == 0
+    assert dialog.value_type_combo.currentData() == "installment"
+    assert dialog.value_type_combo.currentText() == "Valor da parcela"
+
+
+def test_current_installment_spin_default_and_visibility(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """The current-installment spin is always visible and starts at 1 (Req 2.1)."""
+    dialog = _pix_dialog(session_factory)
+
+    assert dialog.current_installment_spin.value() == 1
+    assert dialog.current_installment_spin.isVisibleTo(dialog)
+    dialog.installments_spin.setValue(6)
+    assert dialog.current_installment_spin.isVisibleTo(dialog)
+
+
+def test_current_installment_max_follows_installments_and_clamps(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """Spin max tracks M and the value drops when the max falls below it."""
+    dialog = _pix_dialog(session_factory)
+
+    dialog.installments_spin.setValue(12)
+    assert dialog.current_installment_spin.maximum() == 12
+    dialog.current_installment_spin.setValue(10)
+
+    dialog.installments_spin.setValue(4)
+    assert dialog.current_installment_spin.maximum() == 4
+    assert dialog.current_installment_spin.value() == 4
+
+
+def test_preview_label_is_multiline_with_paid_markers(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """Preview shows summary + one line per installment, ✓ ... (paga) on past ones."""
+    dialog = _pix_dialog(session_factory)
+
+    dialog.amount_edit.setText("100,00")
+    dialog.installments_spin.setValue(12)
+    dialog.current_installment_spin.setValue(5)
+
+    lines = dialog.preview_label.text().split("\n")
+    assert len(lines) == 13
+    assert lines[1].startswith("✓ 1/12") and lines[1].endswith("(paga)")
+    assert lines[4].startswith("✓ 4/12")
+    assert lines[5].startswith("5/12") and "✓" not in lines[5]
+    assert "(paga)" not in lines[12]
+
+
+def test_installment_mode_saves_full_total(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    """Installment mode with 100,00 x 12 persists total_amount == 120000 (Req 1.5)."""
+    dialog = _pix_dialog(session_factory)
+    today = date.today()
+
+    dialog.name_edit.setText("Compra parcelada")
+    dialog.amount_edit.setText("100,00")
+    dialog.installments_spin.setValue(12)
+    dialog.on_accept()
+
+    with unit_of_work(session_factory) as session:
+        saved = ExpenseRepository(session).list_by_period(today.year, today.month)
+    assert len(saved) == 1
+    assert saved[0].total_amount == 120_000

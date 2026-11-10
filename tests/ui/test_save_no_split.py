@@ -135,3 +135,105 @@ def test_save_invalid_draft_returns_errors_and_persists_nothing(
 
     with unit_of_work(session_factory) as session:
         assert ExpenseRepository(session).list_by_period(2026, 9) == []
+
+
+def _twelve_part_draft(
+    ids: tuple[int, int, int],
+    total_amount: int,
+    current_installment: int,
+    value_type: str = "total",
+) -> ExpenseDraft:
+    """Build a valid 12-installment pix draft for the in-progress scenarios."""
+    draft = _valid_pix_draft(*ids)
+    draft.total_amount = total_amount
+    draft.total_installments = 12
+    draft.current_installment = current_installment
+    draft.value_type = value_type  # type: ignore[assignment]
+    return draft
+
+
+def _saved_installments(
+    session_factory: sessionmaker[Session], expense_id: int | None
+) -> list:
+    """Read back the persisted installments of one expense."""
+    with unit_of_work(session_factory) as session:
+        return list(InstallmentRepository(session).list_by_expense(expense_id))
+
+
+def test_save_current_installment_one_persists_all_parts(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """current_installment=1 keeps today's behavior: all M installments (Req 8.4)."""
+    ids = _seed_prerequisites(session_factory)
+    draft = _twelve_part_draft(ids, 120_000, current_installment=1)
+
+    result = ExpenseFormViewModel(session_factory).save(draft)
+
+    installments = _saved_installments(session_factory, result.expense_id)
+    assert sorted(i.number for i in installments) == list(range(1, 13))
+
+
+def test_save_from_fifth_persists_only_remaining_with_original_numbers(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """current_installment=5 of 12 stores 5..12, not renumbered, plan due dates."""
+    ids = _seed_prerequisites(session_factory)
+    draft = _twelve_part_draft(ids, 120_000, current_installment=5)
+
+    vm = ExpenseFormViewModel(session_factory)
+    preview = vm.build_preview(draft, draft.card)
+    result = vm.save(draft)
+
+    installments = _saved_installments(session_factory, result.expense_id)
+    assert sorted(i.number for i in installments) == list(range(5, 13))
+    plan = {line.number: line for line in preview.lines}
+    for inst in installments:
+        assert inst.due_date == plan[inst.number].due_date
+        assert inst.amount == plan[inst.number].amount_centavos
+
+
+def test_save_from_fifth_keeps_full_total_and_installment_count(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Expense stores the full total and total_installments=12 (Req 7.3)."""
+    ids = _seed_prerequisites(session_factory)
+    draft = _twelve_part_draft(ids, 120_000, current_installment=5)
+
+    result = ExpenseFormViewModel(session_factory).save(draft)
+
+    with unit_of_work(session_factory) as session:
+        saved = ExpenseRepository(session).list_by_period(2026, 9)[0]
+    assert saved.id == result.expense_id
+    assert saved.total_amount == 120_000
+    assert saved.total_installments == 12
+
+
+def test_save_installment_value_type_persists_equal_amounts(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """value_type=installment (total = valor × M) persists all-equal amounts."""
+    ids = _seed_prerequisites(session_factory)
+    draft = _twelve_part_draft(ids, 10_000 * 12, 5, value_type="installment")
+
+    result = ExpenseFormViewModel(session_factory).save(draft)
+
+    installments = _saved_installments(session_factory, result.expense_id)
+    assert {i.amount for i in installments} == {10_000}
+    assert len(installments) == 8
+
+
+def test_save_total_value_type_puts_remainder_on_plan_first_installment(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """value_type=total follows split_centavos; the remainder sits on parcel 1.
+
+    Starting at 5, parcel 1 is never persisted, so the persisted ones carry base.
+    """
+    ids = _seed_prerequisites(session_factory)
+    draft = _twelve_part_draft(ids, 100_001, current_installment=5)
+
+    result = ExpenseFormViewModel(session_factory).save(draft)
+
+    installments = _saved_installments(session_factory, result.expense_id)
+    assert {i.amount for i in installments} == {100_001 // 12}
+    assert min(i.number for i in installments) == 5
