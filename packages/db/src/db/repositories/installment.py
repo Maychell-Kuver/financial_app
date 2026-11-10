@@ -51,3 +51,24 @@ class InstallmentRepository:
             .all()
         )
         return [model_to_installment(row) for row in rows]
+
+    def list_by_reference_period(self, year: int, month: int) -> list[Installment]:
+        """Return every installment whose competence is the (year, month).
+
+        Competence (``reference_year``/``reference_month``) is independent of
+        ``due_date``: a credit purchase closing after the card's closing day
+        is listed in its purchase month even though it is due later.
+        Results are ordered by due_date then installment number.
+
+        Example: ``repo.list_by_reference_period(2026, 11)``.
+        """
+        rows = (
+            self._session.query(InstallmentModel)
+            .filter(
+                InstallmentModel.reference_year == year,
+                InstallmentModel.reference_month == month,
+            )
+            .order_by(InstallmentModel.due_date, InstallmentModel.number)
+            .all()
+        )
+        return [model_to_installment(row) for row in rows]

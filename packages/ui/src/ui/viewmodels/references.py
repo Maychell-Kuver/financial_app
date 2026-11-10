@@ -58,7 +58,7 @@ class ReferenceDataViewModel:
         ]
 
     def cards(self) -> list[CardRef]:
-        """Return every card as a CardRef with its billing due day."""
+        """Return every card as a CardRef with its due and closing days."""
         rows = CardRepository(self._session).list_all()
         return [
             CardRef(
@@ -66,6 +66,7 @@ class ReferenceDataViewModel:
                 nickname=nickname,
                 payment_method_id=payment_method_id,
                 due_day=due_day,
+                closing_day=closing_day,
             )
-            for card_id, nickname, payment_method_id, due_day in rows
+            for card_id, nickname, payment_method_id, due_day, closing_day in rows
         ]

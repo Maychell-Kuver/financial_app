@@ -50,15 +50,17 @@ class PaymentMethodRef:
 
 @dataclass(frozen=True)
 class CardRef:
-    """A card bound to a payment method, carrying its billing due day.
+    """A card bound to a payment method, carrying its billing days.
 
-    The credit preview needs ``due_day`` to roll installment due dates.
+    The credit preview needs ``closing_day`` to pick the competence month and
+    ``due_day`` to roll installment due dates.
     """
 
     id: int
     nickname: str
     payment_method_id: int
     due_day: int
+    closing_day: int
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,9 @@ class InstallmentPreviewLine:
     due_date: date
     # True for installments already paid before registering (ordinal < current)
     is_existing: bool = False
+    # Competence month/year; None until the credit schedule fills them in
+    reference_month: int | None = None
+    reference_year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -116,8 +121,10 @@ class InstallmentRow:
     """A single installment due in the selected period, for the main table.
 
     The listing is installment-centric (Requirement 8.1): one row per
-    installment whose due_date falls in the month, so the 4th installment of a
-    purchase made in June shows up in September. Labels are already resolved;
+    installment whose competence month (reference_month/reference_year) is the
+    selected month, so the 4th installment of a purchase made in June shows up
+    in September. The due date column still shows ``due_date``. Labels are
+    already resolved;
     ``installment_label`` renders the plan position (e.g. "4/12"), and
     ``status`` is classified by ``classify_installment_status``.
     """

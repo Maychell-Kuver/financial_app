@@ -140,9 +140,10 @@ Referências para os formulários (Requirement 3):
 
 Listagem por parcela (Requirement 8):
 
-- `InstallmentRepository.list_by_due_period(year: int, month: int) -> list[Installment]`
-  — parcelas cujo `due_date` (ISO TEXT) cai no mês/ano, ordenadas por vencimento e número.
-  Filtro por prefixo ISO: `due_date LIKE 'YYYY-MM-%'` (lexicográfico, correto para ISO zero-padded).
+- `InstallmentRepository.list_by_reference_period(year: int, month: int) -> list[Installment]`
+  — parcelas cuja competência (`reference_year`/`reference_month`) é o mês/ano, ordenadas por
+  vencimento e número. Usada pela listagem mensal. `list_by_due_period` (filtro por prefixo ISO
+  de `due_date`) continua disponível, mas não alimenta mais a listagem.
 - `ExpenseRepository.list_by_ids(ids: Iterable[int]) -> dict[int, Expense]`
   — resolve os gastos-pai de um conjunto de parcelas em uma única query (evita N+1).
 - `PaymentRepository.total_paid_for_installments(ids: Iterable[int]) -> dict[int, int]`
@@ -283,7 +284,11 @@ class InstallmentListViewModel:
 
 A listagem é **por parcela**, não por gasto (Requirement 8.1). Fluxo:
 
-1. `InstallmentRepository.list_by_due_period(year, month)` → parcelas com vencimento no período.
+1. `InstallmentRepository.list_by_reference_period(year, month)` → parcelas com competência no
+   período (a coluna de vencimento e o status continuam vindo de `due_date`).
+   Regra de competência do cartão de crédito: o mês M cobre compras do dia `closing_day`+1 de M
+   até o dia `closing_day` de M+1 (compra no dia `<= closing_day` cai na competência do mês
+   anterior; sem data de compra, a competência é o mês de referência).
 2. Coleta os `expense_id` únicos e resolve os gastos-pai via `ExpenseRepository.list_by_ids`
    (uma query), montando um dict `id → Expense`.
 3. Resolve o total pago de todas as parcelas de uma vez via
@@ -387,7 +392,7 @@ Camadas de teste:
    - `save` com split: N+1 gastos irmãos com mesmo `group_id`; soma == total.
    - `rollback`: injeta falha e confirma que nada foi persistido.
    - `rows_for_period`: insere parcelas com vencimentos em meses diferentes e confirma as
-     `InstallmentRow`s aparecem no mês de cada vencimento (compra 6x em junho → 4ª em setembro),
+     `InstallmentRow`s aparecem no mês de competência de cada parcela (compra 6x em junho → 4ª em setembro),
      período vazio → `[]`; e `classify_installment_status` (pago/pendente/vencido).
    - read helpers de `db`: shape e conteúdo (ficam em `tests/db/`).
 3. **Isolamento** (`tests/ui/`): teste que importa `ui.viewmodels` e afirma que `PySide6` não

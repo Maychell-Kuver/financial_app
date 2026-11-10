@@ -403,7 +403,8 @@ def test_payment_method_list_all_empty_returns_empty_list(session: Session) -> N
 def test_card_list_all_returns_id_nickname_pm_id_due_day(session: Session) -> None:
     pm_id, card_id = _seed_card(session, nickname="Nubank Roxinho", due_day=10)
     rows = CardRepository(session).list_all()
-    assert rows == [(card_id, "Nubank Roxinho", pm_id, 10)]
+    # closing_day=3 is the _seed_card default; tuple gained closing_day last (task 7.4)
+    assert rows == [(card_id, "Nubank Roxinho", pm_id, 10, 3)]
 
 
 def test_card_list_all_empty_returns_empty_list(session: Session) -> None:

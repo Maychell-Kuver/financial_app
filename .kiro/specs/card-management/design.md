@@ -6,6 +6,8 @@ A feature adiciona o cadastro de cartões (criar, editar, excluir) ao aplicativo
 
 O `ExpenseDialog`, `compute_visibility` e `ExpenseFormViewModel` não mudam (Req 8.9). Como o `ReferenceDataViewModel` lê `payment_method` e `card` do banco a cada abertura do diálogo, o cartão cadastrado aparece no formulário de gasto sem nenhum código novo naquela tela.
 
+> Nota (spec `credit-card-competence-month-fix`): a listagem mensal de gastos agrupa as parcelas pelo mês de competência (`reference_month`/`reference_year`, via `InstallmentRepository.list_by_reference_period`), e `CardRepository.list_all` passou a devolver também `closing_day`. A coluna de vencimento e o status continuam derivados de `due_date`. A competência do crédito segue a regra da fatura: o mês M cobre compras do dia `closing_day`+1 de M até o dia `closing_day` de M+1 (compra no dia `<= closing_day` cai no mês anterior). O texto original abaixo permanece como histórico.
+
 ### Decisões principais
 
 | Decisão | Escolha | Motivo |

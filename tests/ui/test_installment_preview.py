@@ -30,7 +30,10 @@ from ui.viewmodels.expense_form import ExpenseFormViewModel, split_centavos
 
 
 def _card_ref(due_day: int = 10) -> CardRef:
-    return CardRef(id=1, nickname="Nubank", payment_method_id=7, due_day=due_day)
+    # closing_day == due_day: with no purchase_date the competence is ref_month,
+    # the invoice closes the next month and the first due date is one month
+    # after that (competence fix: closing day is now real).
+    return CardRef(id=1, nickname="Nubank", payment_method_id=7, due_day=due_day, closing_day=due_day)
 
 
 def _credit_draft(
@@ -133,13 +136,13 @@ def test_split_single_installment_returns_total() -> None:
 
 
 def test_credit_preview_due_dates_follow_core_service() -> None:
-    """set/2026, 12x, due_day 10 → 1ª em 10/10/2026, 12ª em 10/09/2027."""
+    """set/2026, 12x, closing=due=10, no purchase date → 1ª em 10/11/2026, 12ª em 10/10/2027."""
     preview = ExpenseFormViewModel().build_preview(_credit_draft(), _card_ref())
 
     assert preview.valid is True
     assert len(preview.lines) == 12
-    assert preview.lines[0].due_date == date(2026, 10, 10)
-    assert preview.lines[11].due_date == date(2027, 9, 10)
+    assert preview.lines[0].due_date == date(2026, 11, 10)
+    assert preview.lines[11].due_date == date(2027, 10, 10)
 
 
 def test_credit_preview_amounts_sum_to_total() -> None:
@@ -159,7 +162,7 @@ def test_credit_preview_summary_is_readable_pt_br() -> None:
 
     preview = ExpenseFormViewModel().build_preview(draft, _card_ref())
 
-    assert preview.summary == "12x de R$ 100,00 — 1ª em 10/10/2026"
+    assert preview.summary == "12x de R$ 100,00 — 1ª em 10/11/2026"
 
 
 # ---------------------------------------------------------------------------
@@ -328,18 +331,25 @@ def _months_after(start: date, months: int) -> date:
 @given(draft=_plan_draft())
 def test_property_credit_due_dates_match_full_plan(draft: ExpenseDraft) -> None:
     """**Validates: Requirements 3.1, 3.2**"""
-    from core.services.due_date import calculate_due_dates
-
-    from ui.viewmodels.expense_form import _card_from_ref
+    from core.services.due_date import calculate_credit_schedule
 
     preview = ExpenseFormViewModel().build_preview(draft, _card_ref())
 
-    expected = calculate_due_dates(
-        draft.ref_month,
-        draft.ref_year,
-        draft.total_installments,
-        _card_from_ref(_card_ref()),
-    )
+    # Contract change (competence fix): without purchase_date the credit plan
+    # follows the new fallback in calculate_credit_schedule, not the legacy
+    # calculate_due_dates.
+    card = _card_ref()
+    expected = [
+        s.due_date
+        for s in calculate_credit_schedule(
+            None,
+            draft.ref_month,
+            draft.ref_year,
+            draft.total_installments,
+            card.closing_day,
+            card.due_day,
+        )
+    ]
     assert [line.due_date for line in preview.lines] == expected
 
 
@@ -415,7 +425,7 @@ def test_summary_installment_mode_includes_total() -> None:
     preview = ExpenseFormViewModel().build_preview(draft, _card_ref())
 
     assert preview.summary == (
-        "12x de R$ 100,00 (Total: R$ 1.200,00) — 1ª em 10/10/2026"
+        "12x de R$ 100,00 (Total: R$ 1.200,00) — 1ª em 10/11/2026"
     )
 
 
@@ -425,7 +435,7 @@ def test_summary_mid_plan_uses_a_partir_da() -> None:
 
     preview = ExpenseFormViewModel().build_preview(draft, _card_ref())
 
-    assert preview.summary == "12x de R$ 100,00 — a partir da 5ª em 10/02/2027"
+    assert preview.summary == "12x de R$ 100,00 — a partir da 5ª em 10/03/2027"
 
 
 def test_current_installment_out_of_range_names_both_values() -> None:

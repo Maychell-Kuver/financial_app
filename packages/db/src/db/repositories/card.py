@@ -42,19 +42,19 @@ class CardRepository:
         model = self._session.get(CardModel, card_id)
         return model_to_card(model) if model is not None else None
 
-    def list_all(self) -> list[tuple[int, str, int, int]]:
-        """Return every card as (id, nickname, payment_method_id, due_day).
+    def list_all(self) -> list[tuple[int, str, int, int, int]]:
+        """Return every card as (id, nickname, payment_method_id, due_day, closing_day).
 
-        A compact tuple for UI dropdowns — the full domain Card is fetched via
-        `get_by_payment_method` only when the preview needs the due_day. Empty
+        A compact tuple for UI dropdowns. closing_day is last so the credit
+        schedule can pick the competence month without a second lookup. Empty
         table yields `[]`, never None.
 
         Example:
             >>> CardRepository(session).list_all()
-            [(1, 'Nubank Roxinho', 1, 10)]
+            [(1, 'Nubank Roxinho', 1, 10, 3)]
         """
         return [
-            (c.id, c.nickname, c.payment_method_id, c.due_day)
+            (c.id, c.nickname, c.payment_method_id, c.due_day, c.closing_day)
             for c in self._session.query(CardModel).all()
         ]
 

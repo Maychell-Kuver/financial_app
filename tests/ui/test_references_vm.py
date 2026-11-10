@@ -121,6 +121,7 @@ def test_cards_maps_seeded_rows_to_card_refs(session: Session) -> None:
             nickname="Nubank Roxinho",
             payment_method_id=pm_id,
             due_day=10,
+            closing_day=3,
         )
     ]
 

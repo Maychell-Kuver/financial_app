@@ -1,0 +1,926 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Confirm the existing suite is green (baseline)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337934727
+      },
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337941849
+      },
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794338026251
+      }
+    ],
+    "2. Write bug condition exploration tests (core schedule + listing + form + CardRef)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337934849
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338209339
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338331704
+      }
+    ],
+    "3. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337934912
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338334166
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338425221
+      }
+    ],
+    "4.1 Mapper and domain tests (`tests/db/test_installment_mapper_competence.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935017
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338430494
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338617323
+      }
+    ],
+    "4.2 `InstallmentRepository.list_by_reference_period` tests (`tests/db/test_installment_reference_period.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935073
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338430610
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338617945
+      }
+    ],
+    "4.3 `CardRepository.list_all` contract test (`tests/db/test_card_list_all_closing_day.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935129
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338431135
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338618729
+      }
+    ],
+    "4.4 Migration 002 tests (`tests/db/test_migration_002.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935184
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338431827
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338619545
+      }
+    ],
+    "4.5 Migration 003 tests (`tests/db/test_migration_003.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935247
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338432329
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338620146
+      }
+    ],
+    "4.6 Backup tests (`tests/db/test_backup_before_migrations.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935333
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338620889
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338720739
+      }
+    ],
+    "4.7 Expense form preview/save tests (`tests/ui/test_expense_form_competence.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935416
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338621632
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338720875
+      }
+    ],
+    "4.8 Expense list by competence tests (`tests/ui/test_installment_list_competence.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935468
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338622439
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338721634
+      }
+    ],
+    "4.9 Desktop bootstrap tests (`tests/desktop/test_bootstrap_backup.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935534
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338622975
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338722124
+      }
+    ],
+    "5. RED checkpoint - run the whole suite before any production code": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935584
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338726415
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339196204
+      }
+    ],
+    "6.1 Implement the pure function in `packages/core/src/core/services/due_date.py`": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935649
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339199203
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339271198
+      }
+    ],
+    "6.2 Verify core exploration tests now pass": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935713
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339271856
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339299580
+      }
+    ],
+    "7.1 Domain and ORM model": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935775
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339302562
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339482352
+      }
+    ],
+    "7.2 Mapper (`db/repositories/_mappers.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935873
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339485546
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339548760
+      }
+    ],
+    "7.3 `InstallmentRepository.list_by_reference_period` (`db/repositories/installment.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337935947
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339549380
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339687405
+      }
+    ],
+    "7.4 `CardRepository.list_all` and `CardRef`": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936000
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339552819
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339734894
+      }
+    ],
+    "7.5 Run db and ui reference tests": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936064
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339739677
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339919465
+      }
+    ],
+    "8. Implement migration 002": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936118
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339923279
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340178191
+      }
+    ],
+    "9. Implement backup before migrations in `packages/db/src/db/bootstrap.py`": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936181
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340178350
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340525509
+      }
+    ],
+    "10. Implement migration 003": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936234
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340526034
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340681953
+      }
+    ],
+    "11. Implement expense form changes (`packages/ui/src/ui/viewmodels/expense_form.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936295
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794340682674
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341629162
+      }
+    ],
+    "12. Implement expense list by competence (`packages/ui/src/ui/viewmodels/expense_list.py`)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936419
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341629888
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341797234
+      }
+    ],
+    "13. Update the spec wording of Req 8.1 (documentation, no test)": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936483
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341797861
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341858328
+      }
+    ],
+    "14. Bump versions and refresh lockfile": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936550
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341858883
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341893645
+      }
+    ],
+    "15. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "ae9b7dce-70e1-40fb-9605-6f1fdc1511ad",
+        "chatSessionId": "sess_5fe71b1b-508a-4960-aead-ba6a70862ca3",
+        "timestamp": 1794337936607
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794341893300
+      },
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794342332358
+      }
+    ],
+    "4. Write the remaining new tests (db, mapper, migrations, backup, desktop, expense list)": [
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794338722183
+      }
+    ],
+    "6. Implement core `calculate_credit_schedule`": [
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339299642
+      }
+    ],
+    "7. Implement domain, model, mapper and repositories": [
+      {
+        "executionId": "f1ec2307-5d56-42ed-aa40-7d6c269a1397",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794339919593
+      }
+    ],
+    "16. Confirm the suite is green before the second round (baseline)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172340
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343178392
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343282550
+      }
+    ],
+    "17. Write bug condition exploration tests for defect A (preview refresh)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172474
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343288899
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343384225
+      }
+    ],
+    "18. Write preservation tests for defect A (BEFORE implementing fix)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172545
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343387330
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343494242
+      }
+    ],
+    "19.1 Add new core cases in `tests/core/test_credit_schedule.py`": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172647
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343289575
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343385274
+      }
+    ],
+    "19.2 Update existing assertions that encode the old rule in `tests/core/test_credit_schedule.py` (explicit user-authorized contract change)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172733
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343388333
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343495199
+      }
+    ],
+    "19.3 Run on UNFIXED code": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172801
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343500485
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343686315
+      }
+    ],
+    "20. Write preservation property tests for defect B (BEFORE implementing fix)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172861
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343290344
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343386532
+      }
+    ],
+    "21.1 Update old-rule assertions in `tests/ui/test_credit_competence_flow.py` (explicit user-authorized contract change)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343172926
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343501917
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343687437
+      }
+    ],
+    "21.2 Update old-rule assertions in `tests/ui/test_expense_form_competence.py` (explicit user-authorized contract change)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173028
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343502527
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343688643
+      }
+    ],
+    "21.3 Update old-rule assertions in `tests/db/test_migration_003.py` (explicit user-authorized contract change)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173109
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343503717
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343689822
+      }
+    ],
+    "21.4 Write migration 004 tests (`tests/db/test_migration_004.py`)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173186
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343504453
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343690769
+      }
+    ],
+    "21.5 Update revision-head assertions and desktop bootstrap tests": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173268
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343691723
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343753326
+      }
+    ],
+    "22. RED checkpoint - run the whole suite before any production code": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173340
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343754100
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343886918
+      }
+    ],
+    "23.1 Implement in `packages/ui/src/ui/windows/expense_dialog.py`": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173412
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343891902
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343979899
+      }
+    ],
+    "23.2 Verify defect A tests now pass": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173508
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343984895
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344182700
+      }
+    ],
+    "24.1 Implement in `packages/core/src/core/services/due_date.py`": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173590
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343892693
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343980673
+      }
+    ],
+    "24.2 Verify core tests now pass": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173657
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343985778
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344067424
+      }
+    ],
+    "25. Extract the shared recalculation helper for migrations 003 and 004": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173723
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344187424
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344316510
+      }
+    ],
+    "26. Implement migration 004": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173791
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344316689
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344394436
+      }
+    ],
+    "27. Verify the ui layer with the new core rule": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173862
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344395626
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344657899
+      }
+    ],
+    "28. Update spec wording of the competence rule (documentation, no test)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173925
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344396472
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344658504
+      }
+    ],
+    "29. Bump versions and refresh lockfile (PATCH)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343173993
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344659333
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344700397
+      }
+    ],
+    "30. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343174085
+      },
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344700885
+      },
+      {
+        "executionId": "b1df9745-f18d-48b6-956b-7866a35c7754",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794345423019
+      },
+      {
+        "executionId": "b1df9745-f18d-48b6-956b-7866a35c7754",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794345437248
+      }
+    ],
+    "19. Write bug condition exploration tests for defect B (core rule) and update old-rule assertions in core": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343686409
+      }
+    ],
+    "21. Write the remaining new and changed tests (ui, migrations, desktop)": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794343753441
+      }
+    ],
+    "24. Fix defect B in core: new competence rule": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344067539
+      }
+    ],
+    "23. Fix defect A: connect date fields to the preview refresh": [
+      {
+        "executionId": "80f27a7e-cefc-44a7-acce-3f069dfc0032",
+        "chatSessionId": "sess_ff825e10-59de-4b59-8190-6c49c43a7629",
+        "timestamp": 1794344182796
+      }
+    ]
+  }
+}

@@ -6,9 +6,24 @@ explicitly excluded (see Req 2.5 isolation check).
 """
 
 import calendar
+from dataclasses import dataclass
 from datetime import date
 
 from core.domain import Card
+
+
+@dataclass(frozen=True)
+class CreditInstallmentSchedule:
+    """Due date and competence month of one credit card installment.
+
+    Example:
+        >>> CreditInstallmentSchedule(date(2026, 12, 11), 11, 2026).reference_month
+        11
+    """
+
+    due_date: date
+    reference_month: int
+    reference_year: int
 
 
 def _last_day_of_month(year: int, month: int) -> int:
@@ -125,6 +140,106 @@ def calculate_due_dates(
         due_dates.append(date(new_year, new_month, clamped_day))
 
     return due_dates
+
+
+def _validate_credit_schedule_args(
+    ref_month: int,
+    total_installments: int,
+    closing_day: int,
+    due_day: int,
+) -> None:
+    """Raise ValueError naming the offending value and its accepted range.
+
+    Example:
+        >>> _validate_credit_schedule_args(11, 1, 0, 10)
+        ValueError: closing_day=0 is outside accepted range [1, 31]
+    """
+    if not 1 <= ref_month <= 12:
+        raise ValueError(f"ref_month={ref_month} is outside accepted range [1, 12]")
+    if total_installments < 1:
+        raise ValueError(
+            f"total_installments={total_installments} is outside accepted range [1, ∞)"
+        )
+    if not 1 <= closing_day <= 31:
+        raise ValueError(f"closing_day={closing_day} is outside accepted range [1, 31]")
+    if not 1 <= due_day <= 31:
+        raise ValueError(f"due_day={due_day} is outside accepted range [1, 31]")
+
+
+def _competence_month(
+    purchase_date: date | None, ref_month: int, ref_year: int, closing_day: int
+) -> tuple[int, int]:
+    """Return (year, month) of the competence of installment 1 (Req 2.9, 2.10).
+
+    Competence M covers purchases from day closing_day+1 of M through
+    closing_day of M+1. Without a purchase date the competence is exactly the
+    reference month; it is not derived from a synthetic purchase day because
+    day closing_day+1 does not exist when closing_day is 31.
+
+    Example:
+        >>> _competence_month(date(2026, 11, 10), 11, 2026, 3)
+        (2026, 11)
+        >>> _competence_month(date(2026, 11, 2), 11, 2026, 3)
+        (2026, 10)
+        >>> _competence_month(None, 11, 2026, 31)
+        (2026, 11)
+    """
+    if purchase_date is None:
+        return ref_year, ref_month
+    offset = 0 if purchase_date.day > closing_day else -1
+    return _advance_month(purchase_date.year, purchase_date.month, offset)
+
+
+def _due_base_month(
+    closing: tuple[int, int], closing_day: int, due_day: int
+) -> tuple[int, int]:
+    """Return (year, month) of installment 1's due date.
+
+    The due day falls in the closing month when it comes after the closing
+    day, otherwise in the following month.
+
+    Example:
+        >>> _due_base_month((2026, 11), 3, 11)
+        (2026, 11)
+        >>> _due_base_month((2026, 11), 25, 5)
+        (2026, 12)
+    """
+    months = 0 if due_day > closing_day else 1
+    return _advance_month(closing[0], closing[1], months)
+
+
+def calculate_credit_schedule(
+    purchase_date: date | None,
+    ref_month: int,
+    ref_year: int,
+    total_installments: int,
+    closing_day: int,
+    due_day: int,
+) -> list[CreditInstallmentSchedule]:
+    """Return due date and competence month for each credit card installment.
+
+    Installment 1's competence is the purchase month when day > closing_day,
+    otherwise the previous month (or ref_month/ref_year without a purchase
+    date); installment N adds N-1 months. The invoice closes in the month
+    after the competence, and installment N is due N-1 months after the base
+    due month (day clamped to the month length).
+
+    Example:
+        >>> s = calculate_credit_schedule(date(2026, 11, 10), 11, 2026, 1, 3, 11)
+        >>> (s[0].due_date, s[0].reference_month, s[0].reference_year)
+        (datetime.date(2026, 12, 11), 11, 2026)
+    """
+    _validate_credit_schedule_args(ref_month, total_installments, closing_day, due_day)
+    competence = _competence_month(purchase_date, ref_month, ref_year, closing_day)
+    closing = _advance_month(competence[0], competence[1], 1)
+    base = _due_base_month(closing, closing_day, due_day)
+    schedule: list[CreditInstallmentSchedule] = []
+    for step in range(total_installments):
+        due_y, due_m = _advance_month(base[0], base[1], step)
+        comp_y, comp_m = _advance_month(competence[0], competence[1], step)
+        due = date(due_y, due_m, _clamp_day(due_day, due_y, due_m))
+        schedule.append(CreditInstallmentSchedule(due, comp_m, comp_y))
+    return schedule
 
 
 def due_date_for_boleto(user_provided_date: date) -> date:

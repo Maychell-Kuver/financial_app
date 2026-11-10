@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.domain import Card, Expense, Installment
 from core.services.due_date import (
-    calculate_due_dates,
+    calculate_credit_schedule,
     due_date_for_boleto,
     due_date_for_cash_or_pix_or_debit,
 )
@@ -109,14 +109,14 @@ def _validation_reason(draft: ExpenseDraft) -> str | None:
 def _card_from_ref(card: CardRef) -> Card:
     """Adapt a read-side CardRef into the core Card the due-date service needs.
 
-    The credit due-date service only reads ``due_day``; closing_day is not used
-    for installment rollover, so a neutral value keeps the Card valid.
+    Both ``closing_day`` and ``due_day`` come from the ref: the credit schedule
+    needs the real closing day to pick the invoice (competence month fix).
     """
     return Card(
         payment_method_id=card.payment_method_id,
         nickname=card.nickname,
         bank=card.nickname,
-        closing_day=1,
+        closing_day=card.closing_day,
         due_day=card.due_day,
         id=card.id,
     )
@@ -150,22 +150,33 @@ def _first_non_credit_due_date(draft: ExpenseDraft) -> date:
     return due_date_for_cash_or_pix_or_debit(draft.purchase_date, draft.user_due_date)
 
 
-def _due_dates_for(draft: ExpenseDraft, card: CardRef | None) -> list[date]:
-    """Return every installment due date for the draft's payment method.
+def _schedule_for(
+    draft: ExpenseDraft, card: CardRef | None
+) -> list[tuple[date, int, int]]:
+    """Return ``(due_date, reference_month, reference_year)`` per installment.
 
-    Credit-card drafts delegate to the core service (first due date in the month
-    following ref_month); every other method uses the matching due-date helper
-    for the first line and advances month to month for the rest.
+    Credit-card drafts delegate to ``calculate_credit_schedule`` (closing day
+    and purchase date pick the invoice and the competence month). Every other
+    method uses the matching due-date helper for the first line, advances month
+    to month, and takes the competence from the due date month (Req 3.1).
     """
     # Debit on a card settles like cash/pix, so it skips the credit due_day
     # (card-management Req 8.4 / 10.6).
     is_credit_card = draft.payment_method_type == "card" and draft.modality != "debit"
     if is_credit_card and card is not None:
-        return calculate_due_dates(
-            draft.ref_month, draft.ref_year, draft.total_installments, _card_from_ref(card)
+        core_card = _card_from_ref(card)
+        schedule = calculate_credit_schedule(
+            draft.purchase_date,
+            draft.ref_month,
+            draft.ref_year,
+            draft.total_installments,
+            core_card.closing_day,
+            core_card.due_day,
         )
+        return [(s.due_date, s.reference_month, s.reference_year) for s in schedule]
     first = _first_non_credit_due_date(draft)
-    return _advance_months_from(first, draft.total_installments)
+    dues = _advance_months_from(first, draft.total_installments)
+    return [(due, due.month, due.year) for due in dues]
 
 
 def _build_summary(
@@ -361,6 +372,8 @@ def _persist_installments(
                 number=line.number,
                 amount=line.amount_centavos,
                 due_date=line.due_date,
+                reference_month=line.reference_month,
+                reference_year=line.reference_year,
             )
         )
 
@@ -526,7 +539,7 @@ class ExpenseFormViewModel:
         if reason is not None:
             return _invalid(reason)
         try:
-            due_dates = _due_dates_for(draft, card)
+            schedule = _schedule_for(draft, card)
         except ValueError as exc:
             return _invalid(str(exc))
         amounts = split_centavos(draft.total_amount, draft.total_installments)
@@ -538,8 +551,12 @@ class ExpenseFormViewModel:
                 amount_centavos=amount,
                 due_date=due,
                 is_existing=(i + 1 < draft.current_installment),
+                reference_month=ref_month,
+                reference_year=ref_year,
             )
-            for i, (amount, due) in enumerate(zip(amounts, due_dates))
+            for i, (amount, (due, ref_month, ref_year)) in enumerate(
+                zip(amounts, schedule)
+            )
         )
         summary = _build_summary(lines, draft.value_type, draft.current_installment)
         return InstallmentPreview(valid=True, lines=lines, summary=summary)

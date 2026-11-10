@@ -1,12 +1,13 @@
-"""InstallmentListViewModel — installments due in a period as read-only rows.
+"""InstallmentListViewModel — installments of a competence month as read-only rows.
 
 The listing is **installment-centric** (Requirement 8.1): the table shows one
-row per ``Installment`` whose ``due_date`` falls inside the selected
-(year, month), NOT one row per ``Expense``. So the 4th installment of a 6x
-purchase made in June shows up in October, letting the user see what falls due
-in a month without hunting through past months.
+row per ``Installment`` grouped by **competence month**
+(``reference_month``/``reference_year``) of the selected (year, month), NOT one
+row per ``Expense``. So the 4th installment of a 6x purchase made in June
+shows up in September. The due date column and the status still derive from
+``due_date``.
 
-The viewmodel reads installments via ``InstallmentRepository.list_by_due_period``,
+The viewmodel reads installments via ``InstallmentRepository.list_by_reference_period``,
 resolves the parent expenses in one query (``ExpenseRepository.list_by_ids``)
 and the total paid per installment in one query
 (``PaymentRepository.total_paid_for_installments``), then maps each to an
@@ -113,9 +114,9 @@ class InstallmentListViewModel:
         assert a deterministic status classification.
         """
         today = today or date.today()
-        installments = InstallmentRepository(self._session).list_by_due_period(
-            year, month
-        )
+        installments = InstallmentRepository(
+            self._session
+        ).list_by_reference_period(year, month)
         if not installments:
             return []
         expenses = self._expenses_for(installments)

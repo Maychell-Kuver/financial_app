@@ -73,6 +73,9 @@ class ExpenseDialog(QDialog):
         self.payment_method_combo.currentIndexChanged.connect(self._on_fields_changed)
         self.category_combo.currentIndexChanged.connect(self.refresh_visibility)
         self.amount_edit.textChanged.connect(self.refresh_preview)
+        # Date edits drive the competence month shown in the preview.
+        self.purchase_date_edit.textChanged.connect(self.refresh_preview)
+        self.due_date_edit.textChanged.connect(self.refresh_preview)
         self.installments_spin.valueChanged.connect(self._on_installments_changed)
         self.current_installment_spin.valueChanged.connect(self.refresh_preview)
         self.value_type_combo.currentIndexChanged.connect(self.refresh_preview)

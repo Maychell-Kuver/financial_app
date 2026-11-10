@@ -118,13 +118,38 @@ def model_to_expense(model: models.Expense) -> Expense:
 # --- Installment ----------------------------------------------------------
 
 
+def _competence_or_due_month(
+    installment: Installment,
+) -> tuple[int, int]:
+    """Return (month, year) of the competence, filling gaps from due_date.
+
+    Non-credit installments carry no explicit competence, so each missing
+    field falls back to the due_date month/year (Req 3.1).
+
+    Example:
+        >>> _competence_or_due_month(
+        ...     Installment(expense_id=1, number=1, amount=1, due_date=date(2027, 1, 5))
+        ... )
+        (1, 2027)
+    """
+    month = installment.reference_month
+    year = installment.reference_year
+    return (
+        month if month is not None else installment.due_date.month,
+        year if year is not None else installment.due_date.year,
+    )
+
+
 def installment_to_model(installment: Installment) -> models.Installment:
+    month, year = _competence_or_due_month(installment)
     return models.Installment(
         id=installment.id,
         expense_id=installment.expense_id,
         number=installment.number,
         amount=installment.amount,
         due_date=date_to_iso(installment.due_date),
+        reference_month=month,
+        reference_year=year,
     )
 
 
@@ -135,6 +160,8 @@ def model_to_installment(model: models.Installment) -> Installment:
         number=model.number,
         amount=model.amount,
         due_date=iso_to_date(model.due_date),
+        reference_month=model.reference_month,
+        reference_year=model.reference_year,
     )
 
 

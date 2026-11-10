@@ -30,7 +30,12 @@ def bootstrap_database() -> None:
     """
     is_new_database = not database_exists()
     run_migrations()
-    _logger.info("migrations applied; fresh_database=%s", is_new_database)
+    # run_migrations() also backs up the file first when revisions are pending.
+    _logger.info(
+        "migrations and pre-migration backup handled by run_migrations; "
+        "fresh_database=%s",
+        is_new_database,
+    )
 
     if is_new_database:
         _seed_new_database()

@@ -72,7 +72,7 @@ def test_payment_method_ref_is_frozen() -> None:
 
 def test_card_ref_carries_payment_method_and_due_day() -> None:
     """CardRef links a card to its payment method and billing due day."""
-    ref = CardRef(id=5, nickname="Nubank Roxo", payment_method_id=2, due_day=10)
+    ref = CardRef(id=5, nickname="Nubank Roxo", payment_method_id=2, due_day=10, closing_day=3)
     assert (ref.id, ref.nickname, ref.payment_method_id, ref.due_day) == (
         5,
         "Nubank Roxo",
@@ -83,7 +83,7 @@ def test_card_ref_carries_payment_method_and_due_day() -> None:
 
 def test_card_ref_is_frozen() -> None:
     """CardRef is immutable."""
-    ref = CardRef(id=5, nickname="Nubank Roxo", payment_method_id=2, due_day=10)
+    ref = CardRef(id=5, nickname="Nubank Roxo", payment_method_id=2, due_day=10, closing_day=3)
     with pytest.raises(FrozenInstanceError):
         ref.due_day = 15  # type: ignore[misc]
 
@@ -301,7 +301,9 @@ def test_expense_draft_carries_card_reference_for_card_payments() -> None:
     draft = _minimal_draft()
     draft.payment_method_type = "card"
     draft.modality = "credit"
-    draft.card = CardRef(id=5, nickname="Nubank", payment_method_id=3, due_day=10)
+    draft.card = CardRef(
+        id=5, nickname="Nubank", payment_method_id=3, due_day=10, closing_day=3
+    )
     assert draft.card is not None
     assert draft.card.due_day == 10
     assert draft.modality == "credit"

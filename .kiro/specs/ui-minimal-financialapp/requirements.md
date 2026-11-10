@@ -34,10 +34,16 @@ convertida para centavos/ISO antes de chegar ao viewmodel.
   faz **um** `commit`; a `ui` é a dona do commit (os repositories só dão `flush`).
 - **Lançar gasto**: criar um `Expense` (ou grupo de gastos irmãos, se dividido) e suas
   `Installment`s calculadas, persistidos em uma única transação.
-- **Período**: par (ano, mês) selecionado no topo da janela; na listagem, filtra as parcelas
-  cujo **vencimento** cai nesse mês (não o mês de referência do gasto).
-- **Listagem por parcela**: a tabela mostra uma linha por `Installment` vencendo no período,
-  não uma linha por gasto — assim a 4ª parcela de uma compra de junho aparece em setembro.
+- **Período**: par (ano, mês) selecionado no topo da janela; na listagem, agrupa as parcelas
+  pelo **mês de competência** (`reference_month`/`reference_year`); a coluna de vencimento e o
+  status continuam derivados de `due_date`.
+- **Listagem por parcela**: a tabela mostra uma linha por `Installment` cuja competência cai no
+  período, não uma linha por gasto — assim a 4ª parcela de uma compra de junho aparece em
+  setembro (por competência).
+- **Mês de competência (cartão de crédito)**: a competência M cobre as compras do dia
+  `closing_day`+1 de M até o dia `closing_day` de M+1. Compra no dia `<= closing_day` pertence à
+  competência do mês anterior; compra no dia `> closing_day` pertence ao mês da compra. Sem data de
+  compra, a competência é o mês de referência. Não-crédito: competência = mês de `due_date`.
 - **Centavos / ISO**: unidades internas; conversão para `R$`/`DD/MM/YYYY` só na exibição.
 
 ---
@@ -195,12 +201,14 @@ now without hunting through past months.
 
 #### Acceptance Criteria
 
-1. THE listing SHALL be **installment-centric**: one row per `Installment` whose `due_date` falls
-   inside the selected (ano, mês), NOT one row per `Expense`. A 6x purchase made in June SHALL
-   appear as its 4th installment in September.
+1. THE listing SHALL be **installment-centric**: one row per `Installment` whose competence month
+   (`reference_month`/`reference_year`) falls inside the selected (ano, mês), NOT one row per
+   `Expense`. A 6x purchase made in June SHALL appear as its 4th installment in September (by
+   competence). The due date column and the status SHALL still derive from `due_date`.
 2. THE `db` layer SHALL expose, additively (without changing existing signatures), a way to list
-   installments by due-date period (`InstallmentRepository.list_by_due_period(year, month)`),
+   installments by competence period (`InstallmentRepository.list_by_reference_period(year, month)`),
    ordered by due date then installment number, returning domain `Installment`s.
+   `list_by_due_period` remains available.
 3. THE Row DTO SHALL carry, for display: nome (do gasto), parcela (formato `"n/total"`), valor
    da parcela em `R$`, vencimento em `DD/MM/YYYY`, forma de pagamento (rótulo), categoria
    (rótulo), e status (`pago`/`pendente`/`vencido`).

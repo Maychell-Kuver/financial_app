@@ -49,10 +49,22 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _set_foreign_keys(connection, enabled: bool) -> None:
+    """Toggle SQLite FK enforcement; only effective outside a transaction."""
+    connection.exec_driver_sql(f"PRAGMA foreign_keys = {'ON' if enabled else 'OFF'}")
+    connection.commit()
+
+
 def run_migrations_online() -> None:
-    """Run migrations against a live engine connection."""
+    """Run migrations against a live engine connection.
+
+    FK enforcement is turned off while migrating: batch mode recreates tables
+    (DROP + rename), and with FKs on SQLite rejects dropping `installment` while
+    `payment` rows reference it, or would cascade-delete them (migration 002).
+    """
     engine = create_db_engine(_resolve_url())
     with engine.connect() as connection:
+        _set_foreign_keys(connection, False)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -60,6 +72,7 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        _set_foreign_keys(connection, True)
 
 
 if context.is_offline_mode():

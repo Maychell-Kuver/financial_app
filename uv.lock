@@ -35,7 +35,7 @@ wheels = [
 
 [[package]]
 name = "core"
-version = "0.2.0"
+version = "0.3.1"
 source = { editable = "packages/core" }
 
 [package.optional-dependencies]
@@ -53,7 +53,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "db"
-version = "0.5.0"
+version = "0.6.1"
 source = { editable = "packages/db" }
 dependencies = [
     { name = "alembic" },
@@ -77,7 +77,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "desktop"
-version = "0.3.0"
+version = "0.3.2"
 source = { editable = "apps/desktop" }
 dependencies = [
     { name = "core" },
@@ -504,7 +504,7 @@ wheels = [
 
 [[package]]
 name = "ui"
-version = "0.7.0"
+version = "0.8.1"
 source = { editable = "packages/ui" }
 dependencies = [
     { name = "core" },
