@@ -66,7 +66,7 @@ def _window_on_period(
         session_factory=session_factory, people_dialog_factory=people_dialog_factory
     )
     window.selector.year_spin.setValue(2030)
-    window.selector.month_combo.setCurrentIndex(2)
+    window.selector.set_month(3)
     return window
 
 

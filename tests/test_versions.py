@@ -28,11 +28,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for the report grouped by payment method,
 # plus a MINOR bump of db/ui/desktop for category registration (active flag,
 # built-in "Devem", Categorias dialog),
-# plus a MINOR bump of core/db/ui/desktop for editing an expense by double click.
+# plus a MINOR bump of core/db/ui/desktop for editing an expense by double click,
+# plus a MINOR bump of ui for the month buttons selector.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.9.0",
     "packages/db/pyproject.toml": "0.13.0",
-    "packages/ui/pyproject.toml": "0.21.0",
+    "packages/ui/pyproject.toml": "0.22.0",
     "apps/desktop/pyproject.toml": "0.9.0",
 }
 

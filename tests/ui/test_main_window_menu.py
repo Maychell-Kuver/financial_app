@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QPushButton
 from sqlalchemy.orm import Session, sessionmaker
 
+from ui.widgets.month_selector import MonthSelector
 from ui.windows.main_window import MainWindow
 
 
@@ -92,7 +93,11 @@ def test_no_bottom_button_bar_remains(
 ) -> None:
     window = MainWindow(session_factory=session_factory)
 
-    assert window.findChildren(QPushButton) == []
+    # The month selector's own buttons are legitimate; only a bottom bar is banned.
+    month_buttons = {
+        b for s in window.findChildren(MonthSelector) for b in s.month_buttons
+    }
+    assert [b for b in window.findChildren(QPushButton) if b not in month_buttons] == []
     assert not hasattr(window, "launch_button")
     assert not hasattr(window, "cards_button")
     assert not hasattr(window, "people_button")

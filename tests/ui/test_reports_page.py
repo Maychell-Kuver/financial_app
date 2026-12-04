@@ -68,10 +68,10 @@ def test_reloads_when_period_changes(
     page = ReportsPage(session_factory=session_factory)
 
     page.selector.year_spin.setValue(2032)
-    page.selector.month_combo.setCurrentIndex(0)
+    page.selector.set_month(1)
     assert [s.label() for s in page.chart.series.slices()] == ["Mercado"]
 
-    page.selector.month_combo.setCurrentIndex(1)
+    page.selector.set_month(2)
     assert [s.label() for s in page.chart.series.slices()] == ["Lazer"]
 
 

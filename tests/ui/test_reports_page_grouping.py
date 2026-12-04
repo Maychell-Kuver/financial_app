@@ -96,10 +96,10 @@ def test_period_and_debtor_switch_still_apply_in_method_mode(
     page.group_combo.setCurrentIndex(_BY_METHOD_INDEX)
 
     page.selector.year_spin.setValue(2036)
-    page.selector.month_combo.setCurrentIndex(0)
+    page.selector.set_month(1)
     assert _slice_labels(page) == ["Pix"]
 
-    page.selector.month_combo.setCurrentIndex(1)
+    page.selector.set_month(2)
     page.consider_debtors_check.setChecked(True)
     assert _slice_labels(page) == ["Dinheiro"]
 

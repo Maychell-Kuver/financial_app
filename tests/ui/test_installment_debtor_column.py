@@ -189,7 +189,7 @@ def test_main_window_debtor_cells_follow_rule(
         _seed_three_expenses(session)
     window = MainWindow(session_factory=session_factory)
     window.selector.year_spin.setValue(2030)
-    window.selector.month_combo.setCurrentIndex(2)
+    window.selector.set_month(3)
 
     cells = {
         window.table.item(r, 0).text(): window.table.item(r, _DEBTOR_COLUMN).text()

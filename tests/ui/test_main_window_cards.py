@@ -87,7 +87,7 @@ def _window_on_period(
         **kwargs,
     )
     window.selector.year_spin.setValue(2030)
-    window.selector.month_combo.setCurrentIndex(2)
+    window.selector.set_month(3)
     return window
 
 

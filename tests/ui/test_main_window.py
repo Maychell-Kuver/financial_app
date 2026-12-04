@@ -138,12 +138,12 @@ def test_table_reloads_when_period_changes(
 
     window = MainWindow(session_factory=session_factory)
     window.selector.year_spin.setValue(2030)
-    window.selector.month_combo.setCurrentIndex(0)  # Janeiro
+    window.selector.set_month(1)  # Janeiro
 
     assert window.table.rowCount() == 1
     assert window.table.item(0, 0).text() == "Compra Jan"
 
-    window.selector.month_combo.setCurrentIndex(1)  # Fevereiro
+    window.selector.set_month(2)  # Fevereiro
 
     assert window.table.rowCount() == 1
     assert window.table.item(0, 0).text() == "Compra Fev"

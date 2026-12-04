@@ -54,7 +54,7 @@ def _window(session_factory: sessionmaker[Session], factory: Callable[[], object
             ) -> MainWindow:
     window = MainWindow(session_factory=session_factory, vouchers_dialog_factory=factory)
     window.selector.year_spin.setValue(2030)
-    window.selector.month_combo.setCurrentIndex(2)
+    window.selector.set_month(3)
     return window
 
 
