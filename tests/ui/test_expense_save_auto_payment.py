@@ -127,12 +127,17 @@ def test_pix_installments_pay_only_the_reference_month(
 def test_pix_started_mid_plan_follows_the_reference_month_rule(
     session_factory: sessionmaker[Session], refs: dict[str, int]
 ) -> None:
-    # Starting at installment 2: the saved plan is 2/3 (Dec) and 3/3 (Jan),
-    # while the expense reference month is Nov, so nothing matches.
+    # Contract change: the purchase date (Nov) belongs to installment 2, so the
+    # plan is 1/3 (Oct, stored as paid history), 2/3 (Nov, the reference month,
+    # so the pix rule pays it) and 3/3 (Dec, pending).
     draft = _draft(refs, "pix", installments=3, current=2)
     expense_id = _save(session_factory, draft)
 
-    assert _paid_rows(session_factory, expense_id) == [(2, 0, None), (3, 0, None)]
+    assert _paid_rows(session_factory, expense_id) == [
+        (1, 3_000, "2026-11-10"),
+        (2, 3_000, "2026-11-10"),
+        (3, 0, None),
+    ]
 
 
 def test_boleto_stays_pending(

@@ -30,16 +30,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # built-in "Devem", Categorias dialog),
 # plus a MINOR bump of core/db/ui/desktop for editing an expense by double click,
 # plus a MINOR bump of ui for the month buttons selector,
-# plus a MINOR bump of desktop for the PyInstaller onedir release build.
+# plus a MINOR bump of desktop for the PyInstaller onedir release build,
+# plus a MINOR bump of core/ui (PATCH desktop) for the current installment
+# anchoring the schedule, earlier installments saved as paid and the compact preview.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.9.0",
+    "packages/core/pyproject.toml": "0.10.0",
     "packages/db/pyproject.toml": "0.13.0",
-    "packages/ui/pyproject.toml": "0.22.0",
-    "apps/desktop/pyproject.toml": "0.10.0",
+    "packages/ui/pyproject.toml": "0.23.0",
+    "apps/desktop/pyproject.toml": "0.10.1",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.10.0"
+DESKTOP_EXPECTED_VERSION = "0.10.1"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

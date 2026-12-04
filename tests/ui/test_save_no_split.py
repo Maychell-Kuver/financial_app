@@ -173,10 +173,13 @@ def test_save_current_installment_one_persists_all_parts(
     assert sorted(i.number for i in installments) == list(range(1, 13))
 
 
-def test_save_from_fifth_persists_only_remaining_with_original_numbers(
+def test_save_from_fifth_persists_every_installment_with_original_numbers(
     session_factory: sessionmaker[Session],
 ) -> None:
-    """current_installment=5 of 12 stores 5..12, not renumbered, plan due dates."""
+    """current_installment=5 of 12 stores 1..12 (earlier ones paid), plan due dates.
+
+    Contract change: the earlier installments (1..4) used to be skipped.
+    """
     ids = _seed_prerequisites(session_factory)
     draft = _twelve_part_draft(ids, 120_000, current_installment=5)
 
@@ -185,7 +188,7 @@ def test_save_from_fifth_persists_only_remaining_with_original_numbers(
     result = vm.save(draft)
 
     installments = _saved_installments(session_factory, result.expense_id)
-    assert sorted(i.number for i in installments) == list(range(5, 13))
+    assert sorted(i.number for i in installments) == list(range(1, 13))
     plan = {line.number: line for line in preview.lines}
     for inst in installments:
         assert inst.due_date == plan[inst.number].due_date
@@ -219,7 +222,7 @@ def test_save_installment_value_type_persists_equal_amounts(
 
     installments = _saved_installments(session_factory, result.expense_id)
     assert {i.amount for i in installments} == {10_000}
-    assert len(installments) == 8
+    assert len(installments) == 12  # contract change: was 8 (5..12 only)
 
 
 def test_save_total_value_type_puts_remainder_on_plan_first_installment(
@@ -227,13 +230,17 @@ def test_save_total_value_type_puts_remainder_on_plan_first_installment(
 ) -> None:
     """value_type=total follows split_centavos; the remainder sits on parcel 1.
 
-    Starting at 5, parcel 1 is never persisted, so the persisted ones carry base.
+    Contract change: starting at 5, parcel 1 is now persisted (as paid history),
+    so it is the one carrying the remainder and the others carry the base.
     """
     ids = _seed_prerequisites(session_factory)
     draft = _twelve_part_draft(ids, 100_001, current_installment=5)
 
     result = ExpenseFormViewModel(session_factory).save(draft)
 
-    installments = _saved_installments(session_factory, result.expense_id)
-    assert {i.amount for i in installments} == {100_001 // 12}
-    assert min(i.number for i in installments) == 5
+    by_number = {
+        i.number: i.amount
+        for i in _saved_installments(session_factory, result.expense_id)
+    }
+    assert {a for n, a in by_number.items() if n > 1} == {100_001 // 12}
+    assert by_number[1] == 100_001 - 11 * (100_001 // 12)

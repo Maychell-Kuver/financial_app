@@ -232,7 +232,11 @@ def test_current_installment_max_follows_installments_and_clamps(
 def test_preview_label_is_multiline_with_paid_markers(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
-    """Preview shows summary + one line per installment, ✓ ... (paga) on past ones."""
+    """Long plans are compacted: paid summary, 6 pending, '...' and the last line.
+
+    Contract change: a 12x plan is no longer printed in full (one row per
+    installment); the paid ones collapse into a single '✓ N parcelas pagas' row.
+    """
     dialog = _pix_dialog(session_factory)
 
     dialog.amount_edit.setText("100,00")
@@ -240,11 +244,12 @@ def test_preview_label_is_multiline_with_paid_markers(
     dialog.current_installment_spin.setValue(5)
 
     lines = dialog.preview_label.text().split("\n")
-    assert len(lines) == 13
-    assert lines[1].startswith("✓ 1/12") and lines[1].endswith("(paga)")
-    assert lines[4].startswith("✓ 4/12")
-    assert lines[5].startswith("5/12") and "✓" not in lines[5]
-    assert "(paga)" not in lines[12]
+    assert len(lines) == 10
+    assert lines[1] == "✓ 4 parcelas pagas"
+    assert lines[2].startswith("5/12") and "✓" not in lines[2]
+    assert lines[7].startswith("10/12")
+    assert lines[8] == "..."
+    assert lines[9].startswith("12/12") and "(paga)" not in lines[9]
 
 
 def test_installment_mode_saves_full_total(

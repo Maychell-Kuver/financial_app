@@ -348,6 +348,8 @@ def test_property_credit_due_dates_match_full_plan(draft: ExpenseDraft) -> None:
             draft.total_installments,
             card.closing_day,
             card.due_day,
+            # Contract change: the reference data belongs to the current installment.
+            start_installment=draft.current_installment,
         )
     ]
     assert [line.due_date for line in preview.lines] == expected
@@ -363,10 +365,12 @@ def test_property_non_credit_due_dates_are_first_plus_offset(
     """**Validates: Requirements 3.3**"""
     preview = ExpenseFormViewModel().build_preview(draft, None)
 
-    first = preview.lines[0].due_date
-    assert first == draft.purchase_date
+    # Contract change: the provided date belongs to the CURRENT installment;
+    # earlier ones step back and later ones forward.
+    anchor = preview.lines[draft.current_installment - 1].due_date
+    assert anchor == draft.purchase_date
     for line in preview.lines:
-        assert line.due_date == _months_after(first, line.number - 1)
+        assert line.due_date == _months_after(anchor, line.number - draft.current_installment)
 
 
 @st.composite
@@ -430,12 +434,16 @@ def test_summary_installment_mode_includes_total() -> None:
 
 
 def test_summary_mid_plan_uses_a_partir_da() -> None:
-    """value_type=total, N=5 → '— a partir da 5ª em {data da parcela 5}' (6.6)."""
+    """value_type=total, N=5 → '— a partir da 5ª em {data da parcela 5}' (6.6).
+
+    Contract change: installment 5 now lands on 10/11/2026, where installment 1
+    used to land (the reference data belongs to the current installment).
+    """
     draft = replace(_credit_draft(), current_installment=5)
 
     preview = ExpenseFormViewModel().build_preview(draft, _card_ref())
 
-    assert preview.summary == "12x de R$ 100,00 — a partir da 5ª em 10/03/2027"
+    assert preview.summary == "12x de R$ 100,00 — a partir da 5ª em 10/11/2026"
 
 
 def test_current_installment_out_of_range_names_both_values() -> None:

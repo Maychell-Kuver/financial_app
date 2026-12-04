@@ -215,6 +215,7 @@ def calculate_credit_schedule(
     total_installments: int,
     closing_day: int,
     due_day: int,
+    start_installment: int = 1,
 ) -> list[CreditInstallmentSchedule]:
     """Return due date and competence month for each credit card installment.
 
@@ -224,13 +225,23 @@ def calculate_credit_schedule(
     after the competence, and installment N is due N-1 months after the base
     due month (day clamped to the month length).
 
+    ``start_installment`` is the installment the purchase data refers to (the
+    one the user is currently at): that installment takes the competence
+    described above and the earlier ones step back one month each.
+
     Example:
         >>> s = calculate_credit_schedule(date(2026, 11, 10), 11, 2026, 1, 3, 11)
         >>> (s[0].due_date, s[0].reference_month, s[0].reference_year)
         (datetime.date(2026, 12, 11), 11, 2026)
     """
     _validate_credit_schedule_args(ref_month, total_installments, closing_day, due_day)
+    if start_installment < 1:
+        raise ValueError(
+            f"start_installment={start_installment} is outside accepted range [1, ∞)"
+        )
     competence = _competence_month(purchase_date, ref_month, ref_year, closing_day)
+    # Re-anchor so the reference competence belongs to `start_installment`.
+    competence = _advance_month(competence[0], competence[1], 1 - start_installment)
     closing = _advance_month(competence[0], competence[1], 1)
     base = _due_base_month(closing, closing_day, due_day)
     schedule: list[CreditInstallmentSchedule] = []

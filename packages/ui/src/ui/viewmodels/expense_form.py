@@ -161,20 +161,33 @@ def _card_from_ref(card: CardRef) -> Card:
     )
 
 
-def _advance_months_from(start: date, count: int) -> list[date]:
-    """Return ``count`` dates stepping one month forward from ``start``.
+def _shift_months(start: date, step: int) -> date:
+    """Return ``start`` moved ``step`` months (negative goes back), day kept <= 28.
 
-    Used for non-credit installments (Requirement 5.3): the first due date comes
-    from the right due-date helper and the following parcelas advance month to
-    month, without inventing credit-card rollover rules.
+    The day is capped at 28 so every month can hold it (no 31 -> 30 drift). A
+    zero step returns the typed date untouched, as before the anchor existed.
     """
-    due_dates = [start]
-    for step in range(1, count):
-        total_month = (start.month - 1) + step
-        year = start.year + total_month // 12
-        month = total_month % 12 + 1
-        due_dates.append(date(year, month, min(start.day, 28)))
-    return due_dates
+    if step == 0:
+        return start
+    total_month = (start.month - 1) + step
+    year = start.year + total_month // 12
+    month = total_month % 12 + 1
+    return date(year, month, min(start.day, 28))
+
+
+def _advance_months_from(start: date, count: int, anchor: int = 1) -> list[date]:
+    """Return ``count`` monthly dates where installment ``anchor`` falls on ``start``.
+
+    Used for non-credit installments (Requirement 5.3): the due date comes from
+    the right due-date helper and the other parcelas step month to month,
+    forward after the anchor and back before it, without inventing credit-card
+    rollover rules. ``anchor`` is the installment the user is currently at.
+
+    Example:
+        >>> _advance_months_from(date(2026, 12, 8), 3, anchor=2)
+        [datetime.date(2026, 11, 8), datetime.date(2026, 12, 8), datetime.date(2027, 1, 8)]
+    """
+    return [_shift_months(start, number - anchor) for number in range(1, count + 1)]
 
 
 def _first_non_credit_due_date(draft: ExpenseDraft) -> date:
@@ -211,10 +224,13 @@ def _schedule_for(
             draft.total_installments,
             core_card.closing_day,
             core_card.due_day,
+            start_installment=draft.current_installment,
         )
         return [(s.due_date, s.reference_month, s.reference_year) for s in schedule]
     first = _first_non_credit_due_date(draft)
-    dues = _advance_months_from(first, draft.total_installments)
+    dues = _advance_months_from(
+        first, draft.total_installments, anchor=draft.current_installment
+    )
     return [(due, due.month, due.year) for due in dues]
 
 
@@ -255,10 +271,42 @@ def _render_preview_line(line: InstallmentPreviewLine, total: int) -> str:
     return base
 
 
-def render_preview_text(preview: InstallmentPreview) -> str:
-    """Render a preview as multi-line text: summary + one line per installment.
+# Plans up to this many lines render in full; longer ones are compacted so a
+# 48x purchase does not blow up the dialog.
+_FULL_RENDER_MAX_LINES = 7
+_VISIBLE_PENDING_LINES = 6
 
-    Invalid previews yield only the reason (Requirements 6.1-6.3).
+
+def _paid_summary_line(paid_count: int) -> str:
+    """Return '✓ N parcelas pagas' (singular for one)."""
+    if paid_count == 1:
+        return "✓ 1 parcela paga"
+    return f"✓ {paid_count} parcelas pagas"
+
+
+def _compact_body(lines: tuple[InstallmentPreviewLine, ...]) -> list[str]:
+    """Collapse paid lines and the middle of a long pending run.
+
+    Shows a paid summary, the first pending lines, '...' and the last line.
+    The '...' is skipped when every pending line fits.
+    """
+    total = len(lines)
+    paid = [line for line in lines if line.is_existing]
+    pending = [line for line in lines if not line.is_existing]
+    rows = [_paid_summary_line(len(paid))] if paid else []
+    if len(pending) <= _FULL_RENDER_MAX_LINES:
+        return rows + [_render_preview_line(line, total) for line in pending]
+    head = pending[:_VISIBLE_PENDING_LINES]
+    rows += [_render_preview_line(line, total) for line in head]
+    return rows + ["...", _render_preview_line(pending[-1], total)]
+
+
+def render_preview_text(preview: InstallmentPreview) -> str:
+    """Render a preview as multi-line text: summary + installment lines.
+
+    Plans of up to 7 lines are shown in full. Longer plans are compacted (paid
+    summary, 6 pending lines, '...', last line). Invalid previews yield only
+    the reason (Requirements 6.1-6.3).
 
     Example:
         render_preview_text(preview) -> '12x de R$ 100,00 ...\\n1/12 — R$ 100,00 — 10/10/2026'
@@ -266,8 +314,11 @@ def render_preview_text(preview: InstallmentPreview) -> str:
     if not preview.valid:
         return preview.summary
     total = len(preview.lines)
-    body = "\n".join(_render_preview_line(line, total) for line in preview.lines)
-    return f"{preview.summary}\n{body}"
+    if total > _FULL_RENDER_MAX_LINES:
+        rows = _compact_body(preview.lines)
+    else:
+        rows = [_render_preview_line(line, total) for line in preview.lines]
+    return "\n".join([preview.summary, *rows])
 
 
 def _check_name(draft: ExpenseDraft) -> str | None:
@@ -451,6 +502,27 @@ def _register_auto_payment(
     )
 
 
+def _register_paid_history(
+    session: Session,
+    draft: ExpenseDraft,
+    installment: Installment,
+    line: InstallmentPreviewLine,
+) -> None:
+    """Pay in full an installment that predates the registration.
+
+    Unlike ``_register_auto_payment`` this ignores the payment method rules: the
+    user said these parcelas were already paid (a boleto included). The payment
+    date is the purchase date, or the installment's own due date without one.
+    """
+    PaymentRepository(session).add(
+        Payment(
+            installment_id=installment.id,
+            date=draft.purchase_date or line.due_date,
+            amount=installment.amount,
+        )
+    )
+
+
 def _persist_installments(
     session: Session,
     expense_id: int,
@@ -458,18 +530,16 @@ def _persist_installments(
     draft: ExpenseDraft,
     allow_auto_payment: bool = True,
 ) -> None:
-    """Insert one Installment per non-existing preview line (Req 7.1).
+    """Insert one Installment per preview line, keeping the plan numbers (Req 7.2).
 
     Lines flagged ``is_existing`` are installments already paid before the
-    expense was registered; they keep their plan numbers (no renumbering, Req 7.2)
-    but are not persisted. Immediate-payment methods also get their Payment
-    (see ``_register_auto_payment``). Shared by the single and split paths;
-    ``draft`` carries the payment method, modality and reference month.
+    expense was registered: they are stored too, each with a Payment for its
+    full amount (see ``_register_paid_history``). The remaining lines follow
+    ``_register_auto_payment``. Shared by the single and split paths; ``draft``
+    carries the payment method, modality and reference month.
     """
     inst_repo = InstallmentRepository(session)
     for line in preview.lines:
-        if line.is_existing:
-            continue
         saved = inst_repo.add(
             Installment(
                 expense_id=expense_id,
@@ -480,6 +550,9 @@ def _persist_installments(
                 reference_year=line.reference_year,
             )
         )
+        if line.is_existing:
+            _register_paid_history(session, draft, saved, line)
+            continue
         _register_auto_payment(session, draft, saved, line, allow_auto_payment)
 
 

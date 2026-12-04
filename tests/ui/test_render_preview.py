@@ -52,7 +52,10 @@ def test_invalid_preview_returns_only_reason() -> None:
 # Feature: installment-value-mode, Property 10: Parcelas existentes recebem "✓" e "(paga)"
 # **Validates: Requirements 6.1, 6.2, 6.3**
 @settings(max_examples=100)
-@given(flags=st.lists(st.booleans(), min_size=1, max_size=36))
+# Contract change: plans longer than 7 lines are compacted (see
+# test_render_preview_compact.py), so the one-row-per-line property now covers
+# the full-render range 1..7 only.
+@given(flags=st.lists(st.booleans(), min_size=1, max_size=7))
 def test_render_lines_and_markers_property(flags: list[bool]) -> None:
     lines = tuple(_line(i + 1, f) for i, f in enumerate(flags))
     rows = render_preview_text(_preview(lines)).split("\n")

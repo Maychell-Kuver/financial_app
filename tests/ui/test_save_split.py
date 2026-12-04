@@ -200,10 +200,13 @@ def _in_progress_split_draft(
     return draft
 
 
-def test_split_from_fifth_each_sibling_persists_only_remaining_installments(
+def test_split_from_fifth_each_sibling_persists_every_installment(
     session_factory: sessionmaker[Session],
 ) -> None:
-    """Every sibling stores installments 5..12 (original numbers) only (Req 7.6, 8.6)."""
+    """Every sibling stores installments 1..12 (original numbers) (Req 7.6, 8.6).
+
+    Contract change: installments 1..4 used to be skipped.
+    """
     ids = _seed_split_prerequisites(session_factory)
     draft = _in_progress_split_draft(ids)
 
@@ -216,7 +219,7 @@ def test_split_from_fifth_each_sibling_persists_only_remaining_installments(
         inst_repo = InstallmentRepository(session)
         for sibling in siblings:
             installments = inst_repo.list_by_expense(sibling.id)
-            assert sorted(i.number for i in installments) == list(range(5, 13))
+            assert sorted(i.number for i in installments) == list(range(1, 13))
 
 
 def test_split_from_fifth_keeps_full_part_total_and_installment_count(
@@ -249,4 +252,4 @@ def test_split_from_fifth_installment_value_type_persists_equal_amounts(
         for sibling in ExpenseRepository(session).list_by_period(2026, 9):
             installments = inst_repo.list_by_expense(sibling.id)
             assert {i.amount for i in installments} == {10_000}
-            assert len(installments) == 8
+            assert len(installments) == 12  # contract change: was 8 (5..12 only)
