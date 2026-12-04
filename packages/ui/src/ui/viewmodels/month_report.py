@@ -4,7 +4,9 @@ Besides the spending per category (every bill of the competence month), the
 report adds up to two blue slices: the part of the family salary and the part of
 the Vale not used yet. Spending paid with a Vale is deducted only from the Vale;
 everything else only from the salary. Bills with a debtor are deducted only when
-``include_debtors`` is True; the category slices always show them.
+``include_debtors`` is True; the category slices always show them. Debtor
+parts count only their open (unpaid) amount, both in the slices and in that
+deduction (see ``period_entries``).
 
 When spending exceeds a budget its slice is dropped and a warning is returned.
 A budget that is 0 (no salary registered, no Vale recharge in force) produces

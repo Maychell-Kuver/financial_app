@@ -5,7 +5,7 @@ combo (category, the default, or payment method), a ``DonutChart``
 and a legend table (category or method, amount, percent). Besides the categories the
 donut shows the unused part of the family salary and of the Vale (blue
 slices). A checkbox decides whether bills with a debtor count as spent in
-that calculation; an overspend shows a warning. Without any slice it shows
+that calculation (debtor parts count only their open amount); an overspend shows a warning. Without any slice it shows
 "Sem gastos no período". Reads through ``MonthReportViewModel`` in a
 short-lived session per reload. Below the donut, the "Por devedor" table shows
 each debtor's total / paid / open for the month (``DebtorReportViewModel``).

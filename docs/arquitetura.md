@@ -195,6 +195,10 @@ Pago (pagamentos da parcela, limitado ao valor dela) e Em aberto (Total − Pago
 de totais. Gastos sem devedor ficam de fora. Ordenado pelo maior valor em aberto
 (`ui.viewmodels.debtor_report`).
 
+**Rosquinha e devedores:** as partes de devedor entram na rosquinha (categoria e método de
+pagamento) e no desconto de salário/vale só pelo valor em aberto; o que o devedor já pagou sai
+do gráfico, e uma parcela totalmente paga não gera fatia (`ui.viewmodels.category_spending.period_entries`).
+
 ## 7. Backup em Excel
 
 > **Status: NÃO implementado.** Esta seção é o desenho planejado; hoje o programa não gera

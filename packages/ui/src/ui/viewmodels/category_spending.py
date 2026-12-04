@@ -3,16 +3,18 @@
 Sums the installments whose competence is the selected (year, month) per
 category. Every bill counts: paid or unpaid, and including debtor parts
 (expenses with a ``debtor_id``), per the user's request after the first
-release left "Devem" bills out of the chart. Qt-free; persistence only through ``db.repositories``.
+release left "Devem" bills out of the chart. Debtor parts count only their
+open (unpaid) amount, so what a debtor already paid leaves the chart; a fully
+paid debtor part has no entry. Qt-free; persistence only through ``db.repositories``.
 """
 
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from core.domain import Expense
+from core.domain import Expense, Installment
 
-from db.repositories import ExpenseRepository, InstallmentRepository
+from db.repositories import ExpenseRepository, InstallmentRepository, PaymentRepository
 
 from ui.dto import CategorySlice
 from ui.formatting import centavos_to_reais_str
@@ -65,7 +67,9 @@ class SpendEntry:
 def period_entries(session: Session, year: int, month: int) -> list[SpendEntry]:
     """Read the installments of a competence month with their expenses.
 
-    Installments whose parent expense is missing are skipped.
+    Installments whose parent expense is missing are skipped. For expenses with
+    a debtor the entry ``amount`` is the open amount (see ``open_amount``) and
+    entries that end up at 0 are dropped.
 
     Example:
         >>> [e.amount for e in period_entries(session, 2026, 11)]
@@ -76,11 +80,34 @@ def period_entries(session: Session, year: int, month: int) -> list[SpendEntry]:
     )
     ids = list({inst.expense_id for inst in installments})
     expenses = ExpenseRepository(session).list_by_ids(ids)
-    return [
-        SpendEntry(expenses[inst.expense_id], inst.amount)
+    paid = PaymentRepository(session).total_paid_for_installments(
+        [inst.id for inst in installments if inst.id is not None]
+    )
+    entries = [
+        SpendEntry(expenses[inst.expense_id], _counted_amount(inst, expenses, paid))
         for inst in installments
         if inst.expense_id in expenses
     ]
+    return [entry for entry in entries if entry.amount > 0]
+
+
+def open_amount(amount: int, paid: int) -> int:
+    """Part of an installment still unpaid; an overpayment is capped at ``amount``.
+
+    Example:
+        >>> open_amount(36_120, 18_500)
+        17620
+    """
+    return amount - min(paid, amount)
+
+
+def _counted_amount(
+    inst: Installment, expenses: dict[int, Expense], paid: dict[int, int]
+) -> int:
+    """Full amount for the owner's own part; only the open amount for a debtor part."""
+    if expenses[inst.expense_id].debtor_id is None:
+        return inst.amount
+    return open_amount(inst.amount, paid.get(inst.id, 0))
 
 
 def totals_by_category(entries: list[SpendEntry]) -> dict[int, int]:
