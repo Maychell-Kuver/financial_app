@@ -137,9 +137,10 @@ def test_lists_active_and_inactive_with_all_columns(
 
     assert dialog.table.rowCount() == 2
     assert _row_texts(dialog, 0) == ["Ana", "Membro", "Ativa", "R$ 3.550,00"]
-    # 1234,56 gross, tithe 123,456, offering (1234,56-123,456)*10% = 111,1104,
-    # deductions 500,00 -> net 499,9936 (exact, no rounding)
-    assert _row_texts(dialog, 1) == ["Bia", "Devedor", "Inativa", "R$ 499,9936"]
+    # 1234,56 gross, tithe 123,456 -> 123,46 (rounded up), offering
+    # (1234,56-123,46)*10% = 111,11 (rounded up), deductions 500,00 -> net 499,99
+    # (contrato novo: dízimo/oferta arredondados para cima, 2 casas)
+    assert _row_texts(dialog, 1) == ["Bia", "Devedor", "Inativa", "R$ 499,99"]
 
 
 def test_person_with_both_roles_is_labelled_membro_e_devedor(

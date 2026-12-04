@@ -134,11 +134,27 @@ def test_tithe_text_hidden_until_checked(
     dialog.tither_check.setChecked(True)
     _settle()
     assert not dialog.tithe_label.isHidden()
-    assert dialog.tithe_label.text() == "Dízimo: R$ 123,456"
+    # Contrato novo (pedido do usuário): dízimo arredondado para cima em centavos.
+    assert dialog.tithe_label.text() == "Dízimo: R$ 123,46"
 
     dialog.tither_check.setChecked(False)
     _settle()
     assert dialog.tithe_label.isHidden()
+
+
+def test_user_salary_shows_values_rounded_up_to_two_decimals(
+    qt_app: object, vm: PersonManagementViewModel
+) -> None:
+    """Dízimo e oferta sobem ao centavo; líquido sai com 2 casas."""
+    dialog = PersonFormDialog(vm, None, None)
+    _fill(dialog, "Ana", gross="4.848,48", deductions="480,30")
+    dialog.tither_check.setChecked(True)
+    dialog.offerer_check.setChecked(True)
+    dialog.offering_percent_edit.setText("5")
+    _settle()
+    assert dialog.tithe_label.text() == "Dízimo: R$ 484,85"
+    assert dialog.offering_label.text() == "Oferta: R$ 218,19"
+    assert dialog.net_salary_label.text() == "R$ 3.665,14"
 
 
 def test_offering_widgets_hidden_until_checked(

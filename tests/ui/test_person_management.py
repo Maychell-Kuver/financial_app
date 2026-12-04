@@ -297,6 +297,16 @@ def test_list_rows_example_with_exact_net_salary(
     )
 
 
+def test_list_rows_net_salary_is_rounded_to_two_decimals(
+    vm: PersonManagementViewModel, session_factory: SessionFactory
+) -> None:
+    seed_person(session_factory, "Maychell", "member", 484_848, 48_030, True, True, 5)
+
+    [row] = vm.list_rows()
+
+    assert row.net_salary_text == "R$ 3.665,14"
+
+
 _EXPECTED_LABELS = {"member": "Membro", "debtor": "Devedor", "both": "Membro e Devedor"}
 
 

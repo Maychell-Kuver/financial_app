@@ -1,5 +1,6 @@
 """Tests for core.services.person_pay (Req 2) with Hypothesis properties 1-4."""
 
+import math
 from decimal import Decimal
 from fractions import Fraction
 
@@ -20,12 +21,43 @@ _flag = st.booleans()
 # ---------------------------------------------------------------------------
 
 
-def test_example_tithe_is_exact_fraction_of_cent() -> None:
-    # R$ 1.234,56 -> dizimo R$ 123,456 (= 12345.6 centavos)
+def test_example_tithe_is_rounded_up_to_the_centavo() -> None:
+    # R$ 1.234,56 -> dizimo R$ 123,456 -> arredondado para cima: R$ 123,46
+    # (contrato novo, pedido pelo usuário: antes era a fração exata 12345.6)
     pay = calculate_pay(123_456, 0, True, False, 0)
 
-    assert pay.tithe == Decimal("12345.6")
+    assert pay.tithe == Decimal("12346")
     assert pay.offering == Decimal("0")
+
+
+def test_example_user_salary_rounds_tithe_and_offering_up() -> None:
+    # Bruto 4.848,48; descontos 480,30; dizimista; ofertante 5%.
+    pay = calculate_pay(484_848, 48_030, True, True, 5)
+
+    assert pay == PersonPay(Decimal("48485"), Decimal("21819"), Decimal("366514"))
+
+
+def test_exact_division_is_not_rounded_up() -> None:
+    pay = calculate_pay(500_000, 0, True, True, 10)
+
+    assert pay.tithe == Decimal("50000")
+    assert pay.offering == Decimal("45000")
+
+
+def test_zero_percent_and_zero_gross_give_zero() -> None:
+    assert calculate_pay(0, 0, True, True, 50) == PersonPay(
+        Decimal("0"), Decimal("0"), Decimal("0")
+    )
+    assert calculate_pay(999, 0, False, True, 0).offering == Decimal("0")
+
+
+def test_offering_without_tithe_is_rounded_up() -> None:
+    # 1001 * 5% = 50.05 centavos -> 51
+    pay = calculate_pay(1001, 0, False, True, 5)
+
+    assert pay.tithe == Decimal("0")
+    assert pay.offering == Decimal("51")
+    assert pay.net_salary == Decimal("950")
 
 
 def test_example_full_pay() -> None:
@@ -102,14 +134,20 @@ def test_property_1_exact_payment_formulas(
     """**Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.8**"""
     pay = calculate_pay(gross, deductions, is_tither, is_offerer, percent)
 
-    expected_tithe = Fraction(gross, 10) if is_tither else Fraction(0)
-    expected_offering = (
+    # Contrato novo: dízimo e oferta sempre arredondados para cima em centavos.
+    exact_tithe = Fraction(gross, 10) if is_tither else Fraction(0)
+    expected_tithe = Fraction(math.ceil(exact_tithe))
+    exact_offering = (
         (Fraction(gross) - expected_tithe) * percent / 100 if is_offerer else Fraction(0)
     )
+    expected_offering = Fraction(math.ceil(exact_offering))
     assert isinstance(pay.tithe, Decimal)
     assert isinstance(pay.offering, Decimal)
     assert Fraction(pay.tithe) == expected_tithe
     assert Fraction(pay.offering) == expected_offering
+    assert pay.tithe == pay.tithe.to_integral_value()
+    assert pay.offering == pay.offering.to_integral_value()
+    assert pay.net_salary == pay.net_salary.to_integral_value()
 
 
 # Feature: person-registration, Property 2: Invariante do salário líquido
