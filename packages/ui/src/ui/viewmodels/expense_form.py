@@ -39,6 +39,22 @@ from ui.dto import (
 from ui.formatting import centavos_to_reais_str, date_to_br
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_people_check import check_people
+from ui.viewmodels.expense_recurrence import (
+    MAX_RECURRENCE_MONTHS,
+    MIN_RECURRENCE_MONTHS,
+    check_recurrence,
+    expand_recurrence,
+    is_recurring,
+)
+
+__all__ = [
+    "MAX_RECURRENCE_MONTHS",
+    "MIN_RECURRENCE_MONTHS",
+    "ExpenseFormViewModel",
+    "compute_visibility",
+    "render_preview_text",
+    "split_centavos",
+]
 
 
 # payment_method.type of a Vale; it settles on the purchase date like debit.
@@ -64,6 +80,7 @@ def compute_visibility(
     payment_method_type: str,
     category_requires_debtor: bool,
     total_installments: int = 1,
+    recurring: bool = False,
 ) -> FieldVisibility:
     """Decide which optional form fields the view reveals for a selection.
 
@@ -79,7 +96,9 @@ def compute_visibility(
     default of 1 keeps it hidden for callers that do not pass the count.
 
     A Vale (``"voucher"``) spends like debit, so it has no modality selector and
-    its installment count is locked at 1.
+    its installment count is locked at 1. A Vale and a recurring purchase both
+    hide the installment rows (count, current installment, value type); only a
+    recurring purchase shows the months field.
 
     Example:
         >>> compute_visibility("card", True)
@@ -87,11 +106,17 @@ def compute_visibility(
         >>> compute_visibility("voucher", False).lock_installments
         True
     """
+    # A Vale (always 1 parcela) and a recurring purchase (each month is 1/1)
+    # have no installment plan, so the whole installment block is hidden.
+    no_plan = recurring or payment_method_type == VOUCHER_TYPE
     return FieldVisibility(
         show_modality=(payment_method_type == "card"),
         show_debtor=category_requires_debtor,
-        show_value_type=(total_installments > 1),
+        show_value_type=(total_installments > 1) and not no_plan,
         lock_installments=(payment_method_type == VOUCHER_TYPE),
+        show_installments=not no_plan,
+        show_current_installment=not no_plan,
+        show_recurrence_months=recurring,
     )
 
 
@@ -354,12 +379,13 @@ def _check_split(draft: ExpenseDraft) -> str | None:
 
 
 # The order here is the order errors appear to the user: identity, money,
-# plan, period, date, split.
+# plan, recurrence, period, date, split.
 _VALIDATION_RULES = (
     _check_name,
     _check_total_amount,
     _check_installments,
     _check_current_installment,
+    check_recurrence,
     _check_ref_month,
     _check_required_date,
     _check_voucher_purchase_date,
@@ -396,12 +422,17 @@ def _register_auto_payment(
     draft: ExpenseDraft,
     installment: Installment,
     line: InstallmentPreviewLine,
+    allow_auto_payment: bool = True,
 ) -> None:
     """Pay the installment in full when its payment method settles immediately.
 
     The payment date is the purchase date, or the installment due date when the
     expense has none. The decision lives in ``core.services.auto_payment``.
+    ``allow_auto_payment`` is False for future recurring months, which have not
+    happened yet and must stay pending even on an immediate method.
     """
+    if not allow_auto_payment:
+        return
     paid = is_auto_paid(
         draft.payment_method_type,
         draft.modality,
@@ -425,6 +456,7 @@ def _persist_installments(
     expense_id: int,
     preview: InstallmentPreview,
     draft: ExpenseDraft,
+    allow_auto_payment: bool = True,
 ) -> None:
     """Insert one Installment per non-existing preview line (Req 7.1).
 
@@ -448,7 +480,7 @@ def _persist_installments(
                 reference_year=line.reference_year,
             )
         )
-        _register_auto_payment(session, draft, saved, line)
+        _register_auto_payment(session, draft, saved, line, allow_auto_payment)
 
 
 def _draft_for_part(draft: ExpenseDraft, part: Expense) -> ExpenseDraft:
@@ -553,12 +585,53 @@ class ExpenseFormViewModel:
     def _save_single(self, draft: ExpenseDraft) -> SaveResult:
         """Persist a non-split draft as one Expense + its N Installments."""
         assert self._session_factory is not None  # guarded by save()
+        if is_recurring(draft):
+            return self._save_recurring(draft)
         preview = self.build_preview(draft, draft.card)
         with unit_of_work(self._session_factory) as session:
             saved = ExpenseRepository(session).add(_draft_to_expense(draft))
             expense_id = saved.id
             _persist_installments(session, expense_id, preview, draft)
         return SaveResult(ok=True, expense_id=expense_id)
+
+    def _save_recurring(self, draft: ExpenseDraft) -> SaveResult:
+        """Persist one independent 1/1 Expense per month in a single transaction.
+
+        Only the first occurrence may be born paid (immediate methods); later
+        months have not happened yet and stay pending. Returns the first
+        occurrence's id.
+        """
+        assert self._session_factory is not None  # guarded by save()
+        first_id = 0
+        with unit_of_work(self._session_factory) as session:
+            for step, month_draft in enumerate(expand_recurrence(draft)):
+                preview = self.build_preview(month_draft, month_draft.card)
+                saved = ExpenseRepository(session).add(_draft_to_expense(month_draft))
+                _persist_installments(
+                    session, saved.id, preview, month_draft, allow_auto_payment=(step == 0)
+                )
+                first_id = first_id or saved.id
+        return SaveResult(ok=True, expense_id=first_id)
+
+    def build_recurrence_summary(
+        self, draft: ExpenseDraft, card: CardRef | None
+    ) -> str:
+        """Describe a recurring draft, or the reason it cannot be previewed.
+
+        Example:
+            '12x mensais de R$ 50,00 — de 10/11/2026 a 10/10/2027'
+        """
+        previews = [
+            self.build_preview(month, card) for month in expand_recurrence(draft)
+        ]
+        invalid = next((p for p in previews if not p.valid), None)
+        if invalid is not None:
+            return invalid.summary
+        first, last = previews[0].lines[0], previews[-1].lines[0]
+        return (
+            f"{len(previews)}x mensais de {centavos_to_reais_str(first.amount_centavos)}"
+            f" — de {date_to_br(first.due_date)} a {date_to_br(last.due_date)}"
+        )
 
     def _save_split(self, draft: ExpenseDraft) -> SaveResult:
         """Persist a split draft as N+1 sibling Expenses in one transaction.

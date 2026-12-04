@@ -17,11 +17,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # PATCH bump for the test-suite speed-up (shared template DB fixtures, dev/ci
 # Hypothesis budgets, pytest-xdist; test tooling only, no behavior change),
 # plus a MINOR bump of core/db/ui for the Vale (voucher card) feature,
-# plus a MINOR bump of core/db/ui (PATCH desktop) for auto-paid immediate expenses.
+# plus a MINOR bump of core/db/ui (PATCH desktop) for auto-paid immediate expenses,
+# plus a MINOR bump of ui for recurring purchases and hidden Vale installments.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.6.0",
     "packages/db/pyproject.toml": "0.9.0",
-    "packages/ui/pyproject.toml": "0.13.0",
+    "packages/ui/pyproject.toml": "0.14.0",
     "apps/desktop/pyproject.toml": "0.5.2",
 }
 

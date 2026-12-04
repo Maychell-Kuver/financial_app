@@ -4,7 +4,7 @@
 named fake widgets instead of a real QApplication-backed dialog.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -52,6 +52,9 @@ class FakeDialog:
     debtor_combo: FakeCombo
     value_type_combo: FakeCombo
     current_installment_spin: FakeSpin
+    # Recurrence widgets (setup only): default is "not recurring".
+    recurring_combo: FakeCombo = field(default_factory=lambda: FakeCombo(False))
+    recurrence_months_spin: FakeSpin = field(default_factory=lambda: FakeSpin(12))
 
 
 REFS = DialogReferences(

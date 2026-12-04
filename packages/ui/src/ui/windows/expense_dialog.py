@@ -86,6 +86,8 @@ class ExpenseDialog(QDialog):
         self.current_installment_spin.valueChanged.connect(self.refresh_preview)
         self.value_type_combo.currentIndexChanged.connect(self.refresh_preview)
         self.modality_combo.currentIndexChanged.connect(self.refresh_preview)
+        self.recurring_combo.currentIndexChanged.connect(self._on_fields_changed)
+        self.recurrence_months_spin.valueChanged.connect(self.refresh_preview)
         self.button_box.accepted.connect(self.on_accept)
         self.button_box.rejected.connect(self.reject)
 
@@ -141,6 +143,15 @@ class ExpenseDialog(QDialog):
             payment_type,
             self._category_requires_debtor(),
             self.installments_spin.value(),
+            recurring=bool(self.recurring_combo.currentData()),
+        )
+        form = self.form_layout
+        form.setRowVisible(self.installments_spin, visibility.show_installments)
+        form.setRowVisible(
+            self.current_installment_spin, visibility.show_current_installment
+        )
+        form.setRowVisible(
+            self.recurrence_months_spin, visibility.show_recurrence_months
         )
         self.value_type_label.setVisible(visibility.show_value_type)
         self.value_type_combo.setVisible(visibility.show_value_type)
@@ -165,6 +176,10 @@ class ExpenseDialog(QDialog):
         draft = self._build_draft_safe()
         if draft is None:
             self.preview_label.setText("")
+            return
+        if draft.recurrence_months:
+            summary = self._viewmodel.build_recurrence_summary(draft, draft.card)
+            self.preview_label.setText(summary)
             return
         preview = self._viewmodel.build_preview(draft, draft.card)
         self.preview_label.setText(render_preview_text(preview))

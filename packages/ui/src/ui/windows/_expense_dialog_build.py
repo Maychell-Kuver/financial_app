@@ -19,6 +19,10 @@ from ui.dto import (
     PersonRef,
 )
 from ui.formatting import br_to_date, reais_str_to_centavos
+from ui.viewmodels.expense_recurrence import (
+    MAX_RECURRENCE_MONTHS,
+    MIN_RECURRENCE_MONTHS,
+)
 
 from PySide6.QtWidgets import (
     QComboBox,
@@ -37,6 +41,10 @@ _MODALITIES: tuple[tuple[str, str], ...] = (("Crédito", "credit"), ("Débito", 
 
 # Upper bound of the installments spin; a Vale locks it at 1 (see ExpenseDialog).
 MAX_INSTALLMENTS = 360
+
+# 'Recorrente' selector entries (first is the default) and the months default.
+_RECURRING_CHOICES: tuple[tuple[str, bool], ...] = (("Não", False), ("Sim", True))
+DEFAULT_RECURRENCE_MONTHS = 12
 
 # Combo entries for the value-type selector (first entry is the default).
 _VALUE_TYPES: tuple[tuple[str, str], ...] = (
@@ -127,6 +135,16 @@ def _attach_installment_mode_widgets(dialog: "ExpenseDialog") -> None:
     dialog.current_installment_spin.setValue(1)
 
 
+def _attach_recurrence_widgets(dialog: "ExpenseDialog") -> None:
+    """Create the 'Recorrente' Não/Sim selector and the months spin (2..60, 12)."""
+    dialog.recurring_combo = QComboBox(dialog)
+    for label, flag in _RECURRING_CHOICES:
+        dialog.recurring_combo.addItem(label, flag)
+    dialog.recurrence_months_spin = QSpinBox(dialog)
+    dialog.recurrence_months_spin.setRange(MIN_RECURRENCE_MONTHS, MAX_RECURRENCE_MONTHS)
+    dialog.recurrence_months_spin.setValue(DEFAULT_RECURRENCE_MONTHS)
+
+
 def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     """Create every widget and attach it to the dialog as a named attribute."""
     dialog.name_edit = QLineEdit(dialog)
@@ -134,6 +152,7 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     dialog.installments_spin = QSpinBox(dialog)
     dialog.installments_spin.setRange(1, MAX_INSTALLMENTS)
     _attach_installment_mode_widgets(dialog)
+    _attach_recurrence_widgets(dialog)
     dialog.purchase_date_edit = QLineEdit(dialog)
     dialog.due_date_edit = QLineEdit(dialog)
     dialog.person_combo = _build_person_combo(dialog, refs)
@@ -154,14 +173,17 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
 def _lay_out_form(dialog: "ExpenseDialog") -> None:
     """Arrange the labelled fields in a QFormLayout plus preview/error rows."""
     form = QFormLayout()
+    dialog.form_layout = form  # rows are hidden whole via setRowVisible
     form.addRow("Nome", dialog.name_edit)
     form.addRow("Valor (R$)", dialog.amount_edit)
-    form.addRow("Parcelas", dialog.installments_spin)
-    form.addRow("Parcela atual", dialog.current_installment_spin)
-    form.addRow(dialog.value_type_label, dialog.value_type_combo)
     form.addRow("Pessoa", dialog.person_combo)
     form.addRow("Categoria", dialog.category_combo)
     form.addRow("Forma de pagamento", dialog.payment_method_combo)
+    form.addRow("Recorrente", dialog.recurring_combo)
+    form.addRow("Meses", dialog.recurrence_months_spin)
+    form.addRow("Parcelas", dialog.installments_spin)
+    form.addRow("Parcela atual", dialog.current_installment_spin)
+    form.addRow(dialog.value_type_label, dialog.value_type_combo)
     form.addRow(dialog.modality_label, dialog.modality_combo)
     form.addRow(dialog.debtor_label, dialog.debtor_combo)
     form.addRow("Data de compra", dialog.purchase_date_edit)
@@ -234,7 +256,9 @@ def draft_from_dialog(
     user_due_date = _parse_optional_date(dialog.due_date_edit.text())
     reference = purchase_date or user_due_date or date.today()
     requires_debtor = _requires_debtor(dialog, refs)
-    total_installments = dialog.installments_spin.value()
+    recurrence_months = _recurrence_months_of(dialog)
+    # Recurring months are each 1/1, whatever the (hidden) installments spin says.
+    total_installments = 1 if recurrence_months else dialog.installments_spin.value()
     value_type = _value_type_of(dialog, total_installments)
     return ExpenseDraft(
         name=dialog.name_edit.text(),
@@ -254,8 +278,16 @@ def draft_from_dialog(
         split_debtor_ids=[],
         card=card,
         value_type=value_type,
-        current_installment=_current_installment_of(dialog),
+        current_installment=1 if recurrence_months else _current_installment_of(dialog),
+        recurrence_months=recurrence_months,
     )
+
+
+def _recurrence_months_of(dialog: "ExpenseDialog") -> int:
+    """Return the chosen month count when 'Recorrente' is Sim, else 0."""
+    if not dialog.recurring_combo.currentData():
+        return 0
+    return dialog.recurrence_months_spin.value()
 
 
 def _value_type_of(

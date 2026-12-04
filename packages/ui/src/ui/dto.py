@@ -75,6 +75,11 @@ class FieldVisibility:
     show_value_type: bool = False
     # Vale spends like debit: the installment count is fixed at 1 (defaulted too)
     lock_installments: bool = False
+    # Installment rows (count, current, value type) are hidden for a Vale and for
+    # a recurring purchase; the months field shows only when recurring.
+    show_installments: bool = True
+    show_current_installment: bool = True
+    show_recurrence_months: bool = False
 
 
 @dataclass(frozen=True)
@@ -175,6 +180,8 @@ class ExpenseDraft:
     value_type: Literal["installment", "total"] = "total"
     # Which installment the user is currently on (1 = new purchase).
     current_installment: int = 1
+    # Monthly occurrences of a recurring purchase; 0 means not recurring.
+    recurrence_months: int = 0
 
 
 @dataclass
