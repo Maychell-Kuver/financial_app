@@ -167,26 +167,49 @@ def _validate_credit_schedule_args(
 
 
 def _competence_month(
-    purchase_date: date | None, ref_month: int, ref_year: int, closing_day: int
+    purchase_date: date | None,
+    ref_month: int,
+    ref_year: int,
+    closing_day: int,
+    due_day: int,
 ) -> tuple[int, int]:
     """Return (year, month) of the competence of installment 1 (Req 2.9, 2.10).
 
-    Competence M covers purchases from day closing_day+1 of M through
-    closing_day of M+1. Without a purchase date the competence is exactly the
-    reference month; it is not derived from a synthetic purchase day because
-    day closing_day+1 does not exist when closing_day is 31.
+    The competence is the month of the salary that pays the invoice: the due
+    month of installment 1 minus one. This holds for every card, including
+    those where due_day <= closing_day (closes 25, due 5). Without a purchase
+    date the competence is exactly the reference month; it is not derived from
+    a synthetic purchase day because day closing_day+1 does not exist when
+    closing_day is 31.
 
     Example:
-        >>> _competence_month(date(2026, 11, 10), 11, 2026, 3)
+        >>> _competence_month(date(2026, 11, 10), 11, 2026, 3, 11)
         (2026, 11)
-        >>> _competence_month(date(2026, 11, 2), 11, 2026, 3)
-        (2026, 10)
-        >>> _competence_month(None, 11, 2026, 31)
+        >>> _competence_month(date(2026, 12, 4), 12, 2026, 25, 5)
+        (2026, 12)
+        >>> _competence_month(None, 11, 2026, 31, 5)
         (2026, 11)
     """
     if purchase_date is None:
         return ref_year, ref_month
-    offset = 0 if purchase_date.day > closing_day else -1
+    closing = _closing_month(purchase_date, closing_day)
+    due_y, due_m = _due_base_month(closing, closing_day, due_day)
+    return _advance_month(due_y, due_m, -1)
+
+
+def _closing_month(purchase_date: date, closing_day: int) -> tuple[int, int]:
+    """Return (year, month) of the invoice that receives the purchase.
+
+    A purchase up to closing_day closes in its own month, later ones in the
+    following month.
+
+    Example:
+        >>> _closing_month(date(2026, 12, 4), 25)
+        (2026, 12)
+        >>> _closing_month(date(2026, 11, 26), 25)
+        (2026, 12)
+    """
+    offset = 0 if purchase_date.day <= closing_day else 1
     return _advance_month(purchase_date.year, purchase_date.month, offset)
 
 
@@ -219,11 +242,12 @@ def calculate_credit_schedule(
 ) -> list[CreditInstallmentSchedule]:
     """Return due date and competence month for each credit card installment.
 
-    Installment 1's competence is the purchase month when day > closing_day,
-    otherwise the previous month (or ref_month/ref_year without a purchase
-    date); installment N adds N-1 months. The invoice closes in the month
-    after the competence, and installment N is due N-1 months after the base
-    due month (day clamped to the month length).
+    The invoice closes in the purchase month when day <= closing_day, else in
+    the next one; it is due in that month when due_day > closing_day, else in
+    the following month. Installment 1's competence is that due month minus
+    one (the month of the salary that pays it), or ref_month/ref_year without
+    a purchase date. Installment N adds N-1 months to both (day clamped to the
+    month length).
 
     ``start_installment`` is the installment the purchase data refers to (the
     one the user is currently at): that installment takes the competence
@@ -239,11 +263,19 @@ def calculate_credit_schedule(
         raise ValueError(
             f"start_installment={start_installment} is outside accepted range [1, ∞)"
         )
-    competence = _competence_month(purchase_date, ref_month, ref_year, closing_day)
-    # Re-anchor so the reference competence belongs to `start_installment`.
-    competence = _advance_month(competence[0], competence[1], 1 - start_installment)
-    closing = _advance_month(competence[0], competence[1], 1)
+    competence = _competence_month(
+        purchase_date, ref_month, ref_year, closing_day, due_day
+    )
+    if purchase_date is None:
+        # Fallback: the invoice closes the month after the reference competence.
+        closing = _advance_month(competence[0], competence[1], 1)
+    else:
+        closing = _closing_month(purchase_date, closing_day)
     base = _due_base_month(closing, closing_day, due_day)
+    # Re-anchor so the reference competence belongs to `start_installment`.
+    shift = 1 - start_installment
+    competence = _advance_month(competence[0], competence[1], shift)
+    base = _advance_month(base[0], base[1], shift)
     schedule: list[CreditInstallmentSchedule] = []
     for step in range(total_installments):
         due_y, due_m = _advance_month(base[0], base[1], step)

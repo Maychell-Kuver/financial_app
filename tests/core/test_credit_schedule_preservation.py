@@ -72,6 +72,8 @@ def test_competence_is_purchase_month_when_after_closing_day(
 ) -> None:
     if purchase.day <= closing_day:
         return  # rule changes for these purchases in defect B
+    if due_day <= closing_day:
+        return  # competence is now due month - 1 (see test_credit_competence_due_month.py)
     result = calculate_credit_schedule(
         purchase, purchase.month, purchase.year, total, closing_day, due_day
     )

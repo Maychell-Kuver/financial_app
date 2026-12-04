@@ -52,7 +52,10 @@ def _oracle(
     for n in range(installments):
         due_y, due_m = _month_add(comp_base[0], comp_base[1], due_offset + n)
         day = min(due_day, calendar.monthrange(due_y, due_m)[1])
-        comp_y, comp_m = _month_add(comp_base[0], comp_base[1], n)
+        # Competence = due month - 1; with a purchase date and due_day <= closing_day
+        # the due month is one later than comp_base + 1, so competence shifts by 1.
+        comp_shift = 1 if purchase is not None and due_day <= closing_day else 0
+        comp_y, comp_m = _month_add(comp_base[0], comp_base[1], n + comp_shift)
         result.append((date(due_y, due_m, day), comp_m, comp_y))
     return result
 
@@ -77,9 +80,9 @@ def test_three_installments_with_due_day_not_after_closing() -> None:
     result = calculate_credit_schedule(date(2026, 11, 10), 11, 2026, 3, 25, 5)
 
     assert _flatten(result) == [
-        (date(2026, 12, 5), 10, 2026),
-        (date(2027, 1, 5), 11, 2026),
-        (date(2027, 2, 5), 12, 2026),
+        (date(2026, 12, 5), 11, 2026),
+        (date(2027, 1, 5), 12, 2026),
+        (date(2027, 2, 5), 1, 2027),
     ]
 
 
@@ -207,7 +210,7 @@ def test_schedule_matches_oracle_and_due_dates_increase(
         (date(2026, 12, 4), 3, 11, (date(2027, 1, 11), 12, 2026)),
         (date(2026, 11, 1), 3, 11, (date(2026, 11, 11), 10, 2026)),
         (date(2027, 1, 15), 20, 25, (date(2027, 1, 25), 12, 2026)),
-        (date(2026, 10, 31), 31, 5, (date(2026, 11, 5), 9, 2026)),
+        (date(2026, 10, 31), 31, 5, (date(2026, 11, 5), 10, 2026)),
     ],
 )
 def test_competence_follows_invoice_rule(

@@ -202,9 +202,9 @@ def test_credit_due_day_not_after_closing_goes_to_following_month(
     seeded.upgrade_to_003()
     rows = _by_id(seeded.installments())
     assert [rows[i][2:] for i in ids] == [
-        ("2026-12-05", 10, 2026),
-        ("2027-01-05", 11, 2026),
-        ("2027-02-05", 12, 2026),
+        ("2026-12-05", 11, 2026),
+        ("2027-01-05", 12, 2026),
+        ("2027-02-05", 1, 2027),
     ]
 
 

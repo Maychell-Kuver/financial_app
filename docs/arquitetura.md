@@ -122,6 +122,9 @@ pagamento         (id, installment_id, data, valor)  -- N pagamentos por install
 - **Cartão (crédito)**: vencimento calculado do `dia_vencimento` do cartão sobre o mês de
   referência do gasto. Ex.: vencimento dia 10, gasto referente a set/2026 → 10/10/2026;
   referente a dez/2026 → 10/01/2027 (rolamento de ano).
+- **Competência no crédito**: mês do salário que paga a fatura = mês de vencimento da parcela 1
+  menos 1, para qualquer cartão. Ex.: fecha 25 / vence 5, compra 04/12/2026 → vence 05/01/2027,
+  competência dez/2026 (detalhes em `database.md`, seção de regras de data).
 - **Primeira parcela de compra parcelada**: vence no mês **seguinte** ao de referência
   (compra em set/2026, 12x, dia 10 → parcela 1 em 10/10/2026, parcela 12 em 10/09/2027).
 - **Boleto**: o usuário informa o vencimento manualmente.

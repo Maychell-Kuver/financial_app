@@ -105,9 +105,9 @@ def test_credit_preview_uses_real_closing_day_for_due_date_and_competence(
         date(2027, 2, 5),
     ]
     assert [(l.reference_month, l.reference_year) for l in preview.lines] == [
-        (10, 2026),
         (11, 2026),
         (12, 2026),
+        (1, 2027),
     ]
 
 
@@ -156,9 +156,9 @@ def test_credit_save_persists_competence_and_due_dates(
         date(2027, 2, 5),
     ]
     assert [(r.reference_month, r.reference_year) for r in rows] == [
-        (10, 2026),
         (11, 2026),
         (12, 2026),
+        (1, 2027),
     ]
 
 

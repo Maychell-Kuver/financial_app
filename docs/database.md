@@ -338,6 +338,13 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
 - **Cartão crédito**: vencimento calculado a partir de `card.due_day` sobre o mês de
   referência do gasto. Ex.: `due_day = 10`, gasto de set/2026 → 10/10/2026; gasto de
   dez/2026 → 10/01/2027 (rolamento de ano).
+- **Competência no crédito** (`reference_month`/`reference_year`): é o mês do salário que paga a
+  fatura, ou seja, o **mês de vencimento da parcela 1 menos 1**, para qualquer cartão. A compra
+  fecha na fatura do próprio mês se o dia ≤ `closing_day`, senão na do mês seguinte; a fatura vence
+  nesse mês se `due_day > closing_day`, senão no seguinte. Ex.: fecha 25 / vence 5, compra 24/11 →
+  vence 05/12, competência nov; compra 26/11 → vence 05/01/2027, competência dez. Fecha 3 / vence 11,
+  compra 02/12 → vence 11/12, competência nov; compra 04/12 → vence 11/01/2027, competência dez.
+  Sem `purchase_date`, a competência é o mês de referência informado.
 - **Primeira parcela de compra parcelada**: vence no mês **seguinte** ao de referência.
   Ex.: compra set/2026, 12x, `due_day = 10` → parcela 1 em 10/10/2026, parcela 12 em 10/09/2027.
 - **Boleto**: vencimento informado manualmente pelo usuário.
