@@ -93,6 +93,7 @@ _COLUMN_HEADERS = (
     "Vencimento",
     "Forma de pagamento",
     "Categoria",
+    "Devedor",
     "Status",
 )
 
@@ -111,10 +112,15 @@ def _build_ref_lookup(session: Session) -> RefLookup:
     """
     references = ReferenceDataViewModel(session)
     payment_methods = {ref.id: ref.name for ref in references.payment_methods()}
-    categories = {ref.id: ref.name for ref in references.categories()}
+    category_refs = references.categories()
+    categories = {ref.id: ref.name for ref in category_refs}
+    debtor_required = frozenset(
+        ref.id for ref in category_refs if ref.requires_debtor
+    )
     return RefLookup(
         payment_methods=payment_methods,
         categories=categories,
+        debtor_required_category_ids=debtor_required,
         people=references.all_people_lookup(),
     )
 
@@ -128,6 +134,7 @@ def _row_values(row: InstallmentRow) -> tuple[str, ...]:
         row.due_date_display,
         row.payment_method_label,
         row.category_label,
+        row.debtor_label,
         row.status,
     )
 

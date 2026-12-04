@@ -19,12 +19,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.4.2",
     "packages/db/pyproject.toml": "0.7.2",
-    "packages/ui/pyproject.toml": "0.9.3",
-    "apps/desktop/pyproject.toml": "0.4.2",
+    "packages/ui/pyproject.toml": "0.10.0",
+    "apps/desktop/pyproject.toml": "0.5.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.4.2"
+DESKTOP_EXPECTED_VERSION = "0.5.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

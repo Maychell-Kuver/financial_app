@@ -138,6 +138,9 @@ class InstallmentRow:
     payment_method_label: str
     category_label: str
     status: str  # "Pago" | "Pendente" | "Vencido"
+    # Debtor name, "—" (required but missing) or ""; defaulted so existing
+    # constructors stay valid.
+    debtor_label: str = ""
 
 
 @dataclass

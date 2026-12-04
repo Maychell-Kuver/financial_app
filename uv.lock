@@ -64,7 +64,7 @@ requires-dist = [
 
 [[package]]
 name = "desktop"
-version = "0.4.2"
+version = "0.5.0"
 source = { editable = "apps/desktop" }
 dependencies = [
     { name = "core" },
@@ -506,7 +506,7 @@ wheels = [
 
 [[package]]
 name = "ui"
-version = "0.9.3"
+version = "0.10.0"
 source = { editable = "packages/ui" }
 dependencies = [
     { name = "core" },

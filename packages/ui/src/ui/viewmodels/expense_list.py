@@ -49,6 +49,30 @@ class RefLookup:
     # Full id->name of every person, active or not, so inactive owners/debtors
     # still resolve (Req 7.4). Defaulted: callers may build RefLookup with two args.
     people: dict[int, str] = field(default_factory=dict)
+    # Ids of categories with requires_debtor, so a missing debtor can be flagged.
+    debtor_required_category_ids: frozenset[int] = frozenset()
+
+
+_MISSING_DEBTOR_MARKER = "—"
+
+
+def resolve_debtor_label(expense: Expense, refs: RefLookup) -> str:
+    """Return the debtor cell text for an expense.
+
+    A ``debtor_id`` always yields the person's name, whatever the category
+    (split purchases carry debtors outside "Devem"). Without one, a category
+    that requires a debtor yields "—" to expose inconsistent data; otherwise "".
+    An id missing from the lookup also yields "—" instead of a blank.
+
+    Example:
+        >>> resolve_debtor_label(expense_without_debtor, refs)
+        ''
+    """
+    if expense.debtor_id is not None:
+        return refs.people.get(expense.debtor_id, _MISSING_DEBTOR_MARKER)
+    if expense.category_id in refs.debtor_required_category_ids:
+        return _MISSING_DEBTOR_MARKER
+    return ""
 
 
 def classify_installment_status(
@@ -76,6 +100,7 @@ def map_installment_to_row(
     category_label: str,
     total_paid: int,
     today: date,
+    debtor_label: str = "",
 ) -> InstallmentRow:
     """Map an installment + its parent expense to a display InstallmentRow.
 
@@ -93,6 +118,7 @@ def map_installment_to_row(
         status=classify_installment_status(
             installment.amount, total_paid, installment.due_date, today
         ),
+        debtor_label=debtor_label,
     )
 
 
@@ -168,6 +194,7 @@ class InstallmentListViewModel:
             category_label,
             total_paid,
             today,
+            debtor_label=resolve_debtor_label(expense, self._refs),
         )
 
     def _fallback_expense(self, installment: Installment) -> Expense:
