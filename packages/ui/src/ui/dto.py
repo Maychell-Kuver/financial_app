@@ -34,11 +34,16 @@ class PersonRef:
 
 @dataclass(frozen=True)
 class CategoryRef:
-    """A selectable category; ``requires_debtor`` drives debtor-field visibility."""
+    """A selectable category; ``requires_debtor`` drives debtor-field visibility.
+
+    ``active`` is False for deactivated categories: they stay in lookups (old
+    expenses keep their label) but are not offered for new expenses.
+    """
 
     id: int
     name: str
     requires_debtor: bool
+    active: bool = True
 
 
 @dataclass(frozen=True)
@@ -364,6 +369,43 @@ class PersonOperationResult:
     ok: bool
     person_id: int | None = None
     errors: tuple[PersonFieldError, ...] = ()
+    message: str | None = None
+
+
+# --- Category registration --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CategoryRow:
+    """A category as listed in the categories dialog (read side).
+
+    ``builtin`` marks "Devem": it cannot be edited or deactivated.
+
+    Example:
+        >>> CategoryRow(1, "Devem", "Ativa", True, True).builtin
+        True
+    """
+
+    id: int
+    name: str
+    status_label: str  # "Ativa" | "Inativa"
+    active: bool
+    builtin: bool
+
+
+@dataclass(frozen=True)
+class CategoryOperationResult:
+    """Outcome of create/rename/deactivate/reactivate.
+
+    ok=True  -> category_id set. ok=False -> pt-BR ``message`` says why.
+
+    Example:
+        >>> CategoryOperationResult(ok=False, message="Falha").category_id is None
+        True
+    """
+
+    ok: bool
+    category_id: int | None = None
     message: str | None = None
 
 

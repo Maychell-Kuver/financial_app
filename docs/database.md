@@ -67,7 +67,8 @@ CREATE TABLE person (
 CREATE TABLE category (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     name             TEXT    NOT NULL UNIQUE,
-    requires_debtor  INTEGER NOT NULL DEFAULT 0  -- 1 = exige devedor
+    requires_debtor  INTEGER NOT NULL DEFAULT 0, -- 1 = exige devedor
+    active           INTEGER NOT NULL DEFAULT 1  -- 0 = oculta em novos gastos (migração 010)
 );
 
 -- ============================================================
@@ -211,6 +212,9 @@ A migração 009 substituiu a coluna `type` (`member`/`debtor`) por essas flags;
 | `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
 | `name` | TEXT | NOT NULL, UNIQUE | Nome da categoria |
 | `requires_debtor` | INTEGER | NOT NULL, DEFAULT 0 | **1** = categoria que exige devedor; a UI exibe o campo `debtor_id` e o model valida. **0** = campo oculto, `debtor_id` fica NULL |
+| `active` | INTEGER | NOT NULL, DEFAULT 1 | **0** = categoria desativada: some do combo de novos gastos, mas gastos e relatórios antigos mantêm o rótulo. Adicionada pela migração 010 |
+
+A categoria **"Devem"** é builtin, identificada pelo nome (`db.repositories.BUILTIN_CATEGORY_NAME`): não pode ser renomeada nem desativada, e nenhuma outra categoria pode usar esse nome. Categorias criadas pelo usuário (menu Cadastros > Categorias) têm `requires_debtor = 0`. Nomes são únicos ignorando maiúsculas/minúsculas e espaços nas pontas. Não há exclusão: só desativar/reativar.
 
 ### 4.3 `payment_method` (forma de pagamento)
 

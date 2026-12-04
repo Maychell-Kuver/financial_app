@@ -77,10 +77,18 @@ class ReferenceDataViewModel:
 
     def categories(self) -> list[CategoryRef]:
         """Return every category as a CategoryRef carrying requires_debtor."""
-        rows = CategoryRepository(self._session).list_all()
+        # By id, not name: donut colors follow the id position (CategorySlice).
+        records = sorted(
+            CategoryRepository(self._session).list_records(), key=lambda r: r.id
+        )
         return [
-            CategoryRef(id=category_id, name=name, requires_debtor=requires_debtor)
-            for category_id, name, requires_debtor in rows
+            CategoryRef(
+                id=r.id,
+                name=r.name,
+                requires_debtor=r.requires_debtor,
+                active=r.active,
+            )
+            for r in records
         ]
 
     def payment_methods(self) -> list[PaymentMethodRef]:

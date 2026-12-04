@@ -19,3 +19,5 @@ class Category(Base):
     requires_debtor: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="0"
     )
+    # 0 hides the category from new expenses; old expenses keep their label.
+    active: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")

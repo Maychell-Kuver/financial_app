@@ -43,6 +43,35 @@ class DuplicatePaymentMethodNameError(ValueError):
         self.name: str = name
 
 
+class DuplicateCategoryNameError(ValueError):
+    """A category with the same name (ignoring case and spaces) already exists.
+
+    Example:
+        >>> DuplicateCategoryNameError("Pets")
+        DuplicateCategoryNameError("category name 'Pets' already exists")
+    """
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"category name {name!r} already exists")
+        self.name: str = name
+
+
+class BuiltinCategoryError(PermissionError):
+    """The built-in category cannot be renamed or deactivated.
+
+    Example:
+        >>> BuiltinCategoryError(2, "rename")
+        BuiltinCategoryError('category id 2 is built-in; cannot rename')
+    """
+
+    def __init__(self, category_id: int, operation: str) -> None:
+        super().__init__(
+            f"category id {category_id!r} is built-in; cannot {operation}"
+        )
+        self.category_id: int = category_id
+        self.operation: str = operation
+
+
 class PaymentMethodInUseError(RuntimeError):
     """The payment method is referenced by expenses and cannot be deleted.
 

@@ -6,8 +6,14 @@ imports SQLAlchemy; this package is the only place the two sides meet.
 """
 
 from db.repositories.card import CARD_DAY_MAX, CARD_DAY_MIN, CardRepository
-from db.repositories.category import CategoryRepository
+from db.repositories.category import (
+    BUILTIN_CATEGORY_NAME,
+    CategoryRecord,
+    CategoryRepository,
+)
 from db.repositories.errors import (
+    BuiltinCategoryError,
+    DuplicateCategoryNameError,
     DuplicatePaymentMethodNameError,
     InvalidRecordValueError,
     PaymentMethodInUseError,
@@ -25,11 +31,15 @@ from db.repositories.recharge_term import RechargeTermRepository
 from db.repositories.voucher_card import VoucherCardRepository
 
 __all__ = [
+    "BUILTIN_CATEGORY_NAME",
     "CARD_DAY_MAX",
     "CARD_DAY_MIN",
     "PAYMENT_METHOD_NAME_MAX_LENGTH",
+    "BuiltinCategoryError",
     "CardRepository",
+    "CategoryRecord",
     "CategoryRepository",
+    "DuplicateCategoryNameError",
     "DuplicatePaymentMethodNameError",
     "ExpenseRepository",
     "InstallmentRepository",

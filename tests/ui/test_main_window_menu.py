@@ -53,10 +53,24 @@ def test_cadastros_menu_has_cards_then_vouchers_then_people(
 
     cadastros = _top_menus(window)["Cadastros"]
 
-    assert _action_texts(cadastros) == ["Cartões", "Vales", "Pessoas"]
+    # Category registration appends "Categorias" (pinned in the next test), so
+    # this one now checks the first three positions only.
+    assert _action_texts(cadastros)[:3] == ["Cartões", "Vales", "Pessoas"]
     assert cadastros.actions()[0] is window.cards_action
     assert cadastros.actions()[1] is window.vouchers_action
     assert cadastros.actions()[2] is window.people_action
+
+
+def test_cadastros_menu_ends_with_categories(
+    qt_app: object, session_factory: sessionmaker[Session]
+) -> None:
+    # Category registration feature: "Categorias" is appended after "Pessoas".
+    window = MainWindow(session_factory=session_factory)
+
+    cadastros = _top_menus(window)["Cadastros"]
+
+    assert _action_texts(cadastros) == ["Cartões", "Vales", "Pessoas", "Categorias"]
+    assert cadastros.actions()[3] is window.categories_action
 
 
 def test_actions_are_enabled_and_have_no_shortcut(

@@ -118,6 +118,7 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 ### Cadastros
 
 - Categorias (com flag `requires_debtor`), pessoas, formas de pagamento e cartões
+- **Categorias** (menu Cadastros > Categorias): cadastrar, editar o nome, desativar e reativar. Não há exclusão. A categoria **Devem** é builtin e não pode ser editada nem desativada. Categoria desativada some do combo de novos gastos e continua nos gastos e relatórios antigos
 
 ### Cartões
 

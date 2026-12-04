@@ -25,16 +25,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for the bottom nav bar and the category donut chart report,
 # plus a PATCH bump of ui so the report counts every bill (debtor parts included),
 # plus a MINOR bump of ui for the unused salary/Vale slices and the debtor checkbox,
-# plus a MINOR bump of ui for the report grouped by payment method.
+# plus a MINOR bump of ui for the report grouped by payment method,
+# plus a MINOR bump of db/ui/desktop for category registration (active flag,
+# built-in "Devem", Categorias dialog).
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.8.1",
-    "packages/db/pyproject.toml": "0.11.0",
-    "packages/ui/pyproject.toml": "0.19.0",
-    "apps/desktop/pyproject.toml": "0.7.1",
+    "packages/db/pyproject.toml": "0.12.0",
+    "packages/ui/pyproject.toml": "0.20.0",
+    "apps/desktop/pyproject.toml": "0.8.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.7.1"
+DESKTOP_EXPECTED_VERSION = "0.8.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

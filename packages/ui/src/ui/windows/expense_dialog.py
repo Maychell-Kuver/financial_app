@@ -41,7 +41,8 @@ def _load_references(session_factory: sessionmaker[Session]) -> DialogReferences
             people=references.people(),
             owners=references.owners(),
             debtors=references.debtors(),
-            categories=references.categories(),
+            # Deactivated categories stay out of new expenses (lookups keep them).
+            categories=[c for c in references.categories() if c.active],
             payment_methods=references.payment_methods(),
             cards=references.cards(),
         )
