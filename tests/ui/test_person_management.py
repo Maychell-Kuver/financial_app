@@ -16,7 +16,7 @@ from hypothesis import strategies as st
 from tests.pbt import pbt_settings
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import Person, PersonType
+from core.domain import Person
 from core.services.person_pay import calculate_pay
 from db.repositories import PersonRepository
 from tests.ui.person_support import (
@@ -76,7 +76,8 @@ def test_create_persists_person_with_all_fields(
     assert saved == Person(
         id=result.person_id,
         name="Sueli",
-        type=PersonType.MEMBER,
+        can_own=True,
+        can_be_debtor=False,
         gross_salary=500_000,
         salary_deductions=50_000,
         is_tither=True,
@@ -84,6 +85,19 @@ def test_create_persists_person_with_all_fields(
         offering_percent=10,
         active=True,
     )
+
+
+def test_create_persists_person_with_both_roles(
+    vm: PersonManagementViewModel, session_factory: SessionFactory
+) -> None:
+    result = vm.create(make_form_values("Esposa", "both"))
+
+    assert result.ok is True and result.person_id is not None
+    saved = _load(session_factory, result.person_id)
+    assert saved is not None
+    assert (saved.can_own, saved.can_be_debtor) == (True, True)
+    [row] = vm.list_rows()
+    assert row.type_label == "Membro e Devedor"
 
 
 def test_create_duplicate_name_is_rejected_and_nothing_changes(
@@ -114,7 +128,7 @@ def test_update_changes_the_person_and_keeps_active_flag(
     assert result.ok is True and result.person_id == person_id
     saved = _load(session_factory, person_id)
     assert saved is not None
-    assert (saved.name, saved.type) == ("Ana Maria", PersonType.DEBTOR)
+    assert (saved.name, saved.can_own, saved.can_be_debtor) == ("Ana Maria", False, True)
     assert (saved.gross_salary, saved.salary_deductions) == (100_000, 10_000)
     assert saved.active is False
 
@@ -164,7 +178,7 @@ def test_get_form_values_round_trips_stored_data(
 
     values = vm.get_form_values(person_id)
 
-    assert (values.name, values.type) == ("Ana", PersonType.DEBTOR)
+    assert (values.name, values.can_own, values.can_be_debtor) == ("Ana", False, True)
     assert reais_str_to_centavos(values.gross_salary_text) == 123_456
     assert reais_str_to_centavos(values.salary_deductions_text) == 6_000
     assert (values.is_tither, values.is_offerer) == (True, True)
@@ -283,6 +297,9 @@ def test_list_rows_example_with_exact_net_salary(
     )
 
 
+_EXPECTED_LABELS = {"member": "Membro", "debtor": "Devedor", "both": "Membro e Devedor"}
+
+
 # --- Strategies (properties 13 and 14) ----------------------------------------
 
 _NAME_ALPHABET = string.ascii_letters + string.digits
@@ -298,7 +315,7 @@ person_specs = st.builds(
         active=active,
     ),
     st.text(_NAME_ALPHABET, min_size=1, max_size=20),
-    st.sampled_from(["member", "debtor"]),
+    st.sampled_from(["member", "debtor", "both"]),
     st.integers(min_value=0, max_value=10_000_000),
     st.integers(min_value=0, max_value=10_000_000),
     st.booleans(),
@@ -341,7 +358,7 @@ def test_list_rows_reflect_every_person(
         ).net_salary
         row = by_id[person_id]
         assert row.name == spec["name"]
-        assert row.type_label == ("Membro" if spec["type"] == "member" else "Devedor")
+        assert row.type_label == _EXPECTED_LABELS[spec["type"]]  # type: ignore[index]
         assert row.status_label == ("Ativa" if spec["active"] else "Inativa")
         assert row.active is spec["active"]
         assert row.net_salary_text == exact_centavos_to_reais_str(net)

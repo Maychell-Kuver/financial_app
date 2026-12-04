@@ -13,8 +13,6 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-from core.domain import PersonType
-
 
 @dataclass(frozen=True)
 class PersonRef:
@@ -289,7 +287,7 @@ class PersonRow:
 
     id: int
     name: str
-    type_label: str  # "Membro" | "Devedor"
+    type_label: str  # "Membro" | "Devedor" | "Membro e Devedor"
     status_label: str  # "Ativa" | "Inativa"
     net_salary_text: str  # via exact_centavos_to_reais_str
     active: bool
@@ -300,13 +298,14 @@ class PersonFormValues:
     """Raw values typed in the person form; money and percent arrive as str.
 
     Example:
-        >>> PersonFormValues("Ana", PersonType.MEMBER, "1000,00", "0,00",
+        >>> PersonFormValues("Ana", True, False, "1000,00", "0,00",
         ...                  False, False, "0").name
         'Ana'
     """
 
     name: str
-    type: PersonType
+    can_own: bool  # Membro: can own expenses and vouchers
+    can_be_debtor: bool  # Devedor: can be named debtor of an expense
     gross_salary_text: str
     salary_deductions_text: str
     is_tither: bool

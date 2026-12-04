@@ -1,31 +1,29 @@
 from dataclasses import dataclass
-from enum import Enum
-
-
-class PersonType(str, Enum):
-    """Kind of person: a household member or a debtor."""
-
-    MEMBER = "member"
-    DEBTOR = "debtor"
 
 
 @dataclass(frozen=True)
 class Person:
     """A registered person. Monetary values are integer centavos.
 
+    ``can_own`` and ``can_be_debtor`` are independent roles: the household
+    member who owns an expense may also be the debtor of another owner's
+    expense (e.g. a spouse). At least one of them must be true; the database
+    CHECK ``ck_person_has_role`` enforces it.
+
     tithe, offering and net salary are never stored; they are derived by
     core.services.person_pay.
 
     Example:
-        >>> Person(id=1, name="Sueli", type=PersonType.MEMBER, gross_salary=500000,
-        ...        salary_deductions=0, is_tither=True, is_offerer=False,
-        ...        offering_percent=0, active=True).name
+        >>> Person(id=1, name="Sueli", can_own=True, can_be_debtor=False,
+        ...        gross_salary=500000, salary_deductions=0, is_tither=True,
+        ...        is_offerer=False, offering_percent=0, active=True).name
         'Sueli'
     """
 
     id: int | None
     name: str
-    type: PersonType
+    can_own: bool
+    can_be_debtor: bool
     gross_salary: int
     salary_deductions: int
     is_tither: bool

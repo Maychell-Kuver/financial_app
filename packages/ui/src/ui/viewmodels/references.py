@@ -11,7 +11,7 @@ through db.repositories).
 
 from sqlalchemy.orm import Session
 
-from core.domain import PersonType
+from core.domain import Person
 
 from db.repositories import (
     CardRepository,
@@ -44,12 +44,15 @@ class ReferenceDataViewModel:
         return [PersonRef(id=person_id, name=name) for person_id, name in rows]
 
     def owners(self) -> list[PersonRef]:
-        """Return active members only, for the expense owner combo (Req 7.1, 7.3)."""
-        return self._active_refs(PersonType.MEMBER)
+        """Return active people who can own, for the expense owner combo (Req 7.1, 7.3)."""
+        return self._to_refs(PersonRepository(self._session).list_active_owners())
 
     def debtors(self) -> list[PersonRef]:
-        """Return active debtors only, for the debtor combo (Req 7.2, 7.3)."""
-        return self._active_refs(PersonType.DEBTOR)
+        """Return active people who can be debtors, for the debtor combo (Req 7.2, 7.3).
+
+        Someone with both roles (e.g. a spouse) is listed here and in `owners`.
+        """
+        return self._to_refs(PersonRepository(self._session).list_active_debtors())
 
     def all_people_lookup(self) -> dict[int, str]:
         """Map every person id (any type, active or not) to its full name (Req 7.4).
@@ -61,9 +64,9 @@ class ReferenceDataViewModel:
         people = PersonRepository(self._session).list_people()
         return {p.id: p.name for p in people if p.id is not None}
 
-    def _active_refs(self, person_type: PersonType) -> list[PersonRef]:
-        """Return active people of one type as PersonRef DTOs."""
-        people = PersonRepository(self._session).list_active_by_type(person_type)
+    @staticmethod
+    def _to_refs(people: list[Person]) -> list[PersonRef]:
+        """Map domain people to PersonRef DTOs (ids always present once persisted)."""
         return [
             PersonRef(
                 id=p.id, name=p.name, is_tither=p.is_tither, is_offerer=p.is_offerer

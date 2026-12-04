@@ -1,17 +1,22 @@
-"""Tests for the Person domain entity and PersonType enum (Req 1.9)."""
+"""Tests for the Person domain entity and its role flags (Req 1.9).
+
+A person carries two independent flags, ``can_own`` and ``can_be_debtor``,
+replacing the former exclusive ``PersonType`` (person-roles feature).
+"""
 
 import dataclasses
 
 import pytest
 
-from core.domain.person import Person, PersonType
+from core.domain.person import Person
 
 
 def _make_person(**overrides: object) -> Person:
     fields: dict[str, object] = {
         "id": 1,
         "name": "Sueli",
-        "type": PersonType.MEMBER,
+        "can_own": True,
+        "can_be_debtor": False,
         "gross_salary": 500_000,
         "salary_deductions": 0,
         "is_tither": True,
@@ -23,21 +28,19 @@ def _make_person(**overrides: object) -> Person:
     return Person(**fields)  # type: ignore[arg-type]
 
 
-def test_person_type_values() -> None:
-    assert PersonType.MEMBER.value == "member"
-    assert PersonType.DEBTOR.value == "debtor"
-    assert PersonType("member") is PersonType.MEMBER
-    assert PersonType("debtor") is PersonType.DEBTOR
+def test_person_type_enum_no_longer_exists() -> None:
+    import core.domain as domain
+    import core.domain.person as person_module
+
+    assert not hasattr(person_module, "PersonType")
+    assert not hasattr(domain, "PersonType")
 
 
-def test_person_type_is_str_enum() -> None:
-    assert isinstance(PersonType.MEMBER, str)
-    assert PersonType.DEBTOR == "debtor"
+def test_person_can_hold_both_roles_at_once() -> None:
+    person = _make_person(can_own=True, can_be_debtor=True)
 
-
-def test_person_type_rejects_unknown_value() -> None:
-    with pytest.raises(ValueError):
-        PersonType("admin")
+    assert person.can_own is True
+    assert person.can_be_debtor is True
 
 
 def test_person_construction_keeps_fields() -> None:
@@ -45,7 +48,8 @@ def test_person_construction_keeps_fields() -> None:
 
     assert person.id == 1
     assert person.name == "Sueli"
-    assert person.type is PersonType.MEMBER
+    assert person.can_own is True
+    assert person.can_be_debtor is False
     assert person.gross_salary == 500_000
     assert person.salary_deductions == 0
     assert person.is_tither is True
@@ -68,11 +72,10 @@ def test_person_is_frozen() -> None:
 def test_person_equality_by_value() -> None:
     assert _make_person() == _make_person()
     assert _make_person() != _make_person(active=False)
+    assert _make_person() != _make_person(can_be_debtor=True)
 
 
 def test_core_domain_exports_person() -> None:
     from core.domain import Person as ExportedPerson
-    from core.domain import PersonType as ExportedPersonType
 
     assert ExportedPerson is Person
-    assert ExportedPersonType is PersonType

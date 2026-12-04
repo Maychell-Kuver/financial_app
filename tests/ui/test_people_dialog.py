@@ -24,9 +24,10 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QWidget
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain.person import Person, PersonType
+from core.domain.person import Person
 from db.repositories import PersonRepository
 from ui.unit_of_work import unit_of_work
+from tests.ui.person_support import roles_of
 from ui.windows.people_dialog import PeopleDialog
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -38,14 +39,16 @@ EMPTY_TEXT = "Nenhuma pessoa cadastrada."
 def _seed_person(
     session_factory: SessionFactory,
     name: str,
-    type_: PersonType = PersonType.MEMBER,
+    kind: str = "member",
     active: bool = True,
     gross: int = 500_000,
 ) -> int:
+    can_own, can_be_debtor = roles_of(kind)
     person = Person(
         id=None,
         name=name,
-        type=type_,
+        can_own=can_own,
+        can_be_debtor=can_be_debtor,
         gross_salary=gross,
         salary_deductions=50_000,
         is_tither=True,
@@ -128,7 +131,7 @@ def test_lists_active_and_inactive_with_all_columns(
 ) -> None:
     """Req 6.3: one row per person with name, type, status and exact net salary."""
     _seed_person(session_factory, "Ana")
-    _seed_person(session_factory, "Bia", PersonType.DEBTOR, active=False, gross=123_456)
+    _seed_person(session_factory, "Bia", "debtor", active=False, gross=123_456)
 
     dialog = PeopleDialog(session_factory)
 
@@ -137,6 +140,16 @@ def test_lists_active_and_inactive_with_all_columns(
     # 1234,56 gross, tithe 123,456, offering (1234,56-123,456)*10% = 111,1104,
     # deductions 500,00 -> net 499,9936 (exact, no rounding)
     assert _row_texts(dialog, 1) == ["Bia", "Devedor", "Inativa", "R$ 499,9936"]
+
+
+def test_person_with_both_roles_is_labelled_membro_e_devedor(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    _seed_person(session_factory, "Esposa", "both")
+
+    dialog = PeopleDialog(session_factory)
+
+    assert _row_texts(dialog, 0)[1] == "Membro e Devedor"
 
 
 def test_headers_and_buttons_are_pt_br(

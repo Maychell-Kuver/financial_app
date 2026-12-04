@@ -13,7 +13,7 @@ from dataclasses import replace
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import Person, PersonType
+from core.domain import Person
 from core.services.person_pay import calculate_pay
 from db.repositories import PersonRepository, RecordNotFoundError
 from ui.dto import (
@@ -34,9 +34,12 @@ _STATUS_FAILURE_MESSAGE: str = (
     "Não foi possível alterar o status da pessoa. Nada foi alterado."
 )
 
-_TYPE_LABELS: dict[PersonType, str] = {
-    PersonType.MEMBER: "Membro",
-    PersonType.DEBTOR: "Devedor",
+# (can_own, can_be_debtor) -> label shown in the people list.
+# At least one role is always set (ck_person_has_role), so (False, False) is absent.
+_ROLE_LABELS: dict[tuple[bool, bool], str] = {
+    (True, False): "Membro",
+    (False, True): "Devedor",
+    (True, True): "Membro e Devedor",
 }
 
 
@@ -81,7 +84,7 @@ def _to_row(person: Person) -> PersonRow:
     return PersonRow(
         id=person.id,
         name=person.name,
-        type_label=_TYPE_LABELS[person.type],
+        type_label=_ROLE_LABELS[(person.can_own, person.can_be_debtor)],
         status_label="Ativa" if person.active else "Inativa",
         net_salary_text=exact_centavos_to_reais_str(net),
         active=person.active,
@@ -91,7 +94,8 @@ def _to_row(person: Person) -> PersonRow:
 def _to_form_values(person: Person) -> PersonFormValues:
     return PersonFormValues(
         name=person.name,
-        type=person.type,
+        can_own=person.can_own,
+        can_be_debtor=person.can_be_debtor,
         gross_salary_text=centavos_to_reais_str(person.gross_salary),
         salary_deductions_text=centavos_to_reais_str(person.salary_deductions),
         is_tither=person.is_tither,

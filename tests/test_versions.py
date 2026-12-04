@@ -19,16 +19,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of core/db/ui for the Vale (voucher card) feature,
 # plus a MINOR bump of core/db/ui (PATCH desktop) for auto-paid immediate expenses,
 # plus a MINOR bump of ui for recurring purchases and hidden Vale installments,
-# plus a MINOR bump of core/db/ui/desktop for the Vale "consider in tithe/offering" flags.
+# plus a MINOR bump of core/db/ui/desktop for the Vale "consider in tithe/offering" flags,
+# plus a MINOR bump of core/db/ui/desktop for person roles (can_own / can_be_debtor).
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.7.0",
-    "packages/db/pyproject.toml": "0.10.0",
-    "packages/ui/pyproject.toml": "0.15.0",
-    "apps/desktop/pyproject.toml": "0.6.0",
+    "packages/core/pyproject.toml": "0.8.0",
+    "packages/db/pyproject.toml": "0.11.0",
+    "packages/ui/pyproject.toml": "0.16.0",
+    "apps/desktop/pyproject.toml": "0.7.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.6.0"
+DESKTOP_EXPECTED_VERSION = "0.7.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

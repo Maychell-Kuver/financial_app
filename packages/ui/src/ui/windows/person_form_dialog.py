@@ -7,7 +7,6 @@ display, using ``calculate_pay`` and ``exact_centavos_to_reais_str``.
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.domain import PersonType
 from core.services.person_pay import calculate_pay
 from ui.dto import PersonFormValues, PersonOperationResult
 from ui.formatting import exact_centavos_to_reais_str, reais_str_to_centavos
@@ -73,9 +71,10 @@ class PersonFormDialog(QDialog):
     def _build_widgets(self) -> None:
         """Create inputs, calculated-value labels, error label and buttons."""
         self.name_edit = QLineEdit()
-        self.type_combo = QComboBox()
-        self.type_combo.addItem("Membro", PersonType.MEMBER)
-        self.type_combo.addItem("Devedor", PersonType.DEBTOR)
+        # Independent roles: a spouse can be both (owns expenses and owes others).
+        self.owner_check = QCheckBox("Membro (pode ser dono)")
+        self.owner_check.setChecked(True)
+        self.debtor_check = QCheckBox("Devedor (pode ser devedor)")
         self.gross_salary_edit = QLineEdit("0,00")
         self.deductions_edit = QLineEdit("0,00")
         self.tither_check = QCheckBox("Dizimista")
@@ -99,7 +98,8 @@ class PersonFormDialog(QDialog):
         """Place the labeled fields, the error label and the buttons."""
         form = QFormLayout()
         form.addRow("Nome", self.name_edit)
-        form.addRow("Tipo", self.type_combo)
+        form.addRow("Papéis", self.owner_check)
+        form.addRow("", self.debtor_check)
         form.addRow("Salário bruto", self.gross_salary_edit)
         form.addRow("Descontos", self.deductions_edit)
         form.addRow(self.tither_check, self.tithe_label)
@@ -121,7 +121,8 @@ class PersonFormDialog(QDialog):
             self.error_label.setText(str(exc))
             return
         self.name_edit.setText(values.name)
-        self.type_combo.setCurrentIndex(self.type_combo.findData(values.type))
+        self.owner_check.setChecked(values.can_own)
+        self.debtor_check.setChecked(values.can_be_debtor)
         self.gross_salary_edit.setText(values.gross_salary_text)
         self.deductions_edit.setText(values.salary_deductions_text)
         self.tither_check.setChecked(values.is_tither)
@@ -187,7 +188,8 @@ class PersonFormDialog(QDialog):
         is_offerer = self.offerer_check.isChecked()
         return PersonFormValues(
             name=self.name_edit.text(),
-            type=self.type_combo.currentData(),
+            can_own=self.owner_check.isChecked(),
+            can_be_debtor=self.debtor_check.isChecked(),
             gross_salary_text=self.gross_salary_edit.text(),
             salary_deductions_text=self.deductions_edit.text(),
             is_tither=self.tither_check.isChecked(),

@@ -4,13 +4,13 @@ Reset, seed and snapshot helpers shared by the validation, management and UI
 tests (same role as ``card_support``). The module only imports symbols that
 already exist in production at module level, so it imports cleanly during the
 RED phase. Anything that depends on new production code (``Person``,
-``PersonType``, ``add_person``, ``PersonFormValues``) is imported lazily inside
+``add_person``, ``PersonFormValues``) is imported lazily inside
 the function that needs it, so a missing implementation fails the test at call
 time with ImportError/AttributeError (the right reason), not at collection.
 
 Stable API (other test modules import these names):
     reset_person_tables(session_factory)
-    seed_person(session_factory, name, type="member", ...) -> int
+    seed_person(session_factory, name, type="member", ...) -> int  # also "debtor"/"both"
     seed_expense_for_person(session_factory, owner_id, name, debtor_id) -> int
     take_person_snapshot(session_factory) -> PersonSnapshot
     make_form_values(name, type="member", ...) -> PersonFormValues
@@ -75,6 +75,31 @@ def reset_person_tables(session_factory: SessionFactory) -> None:
         for model in (PaymentModel, InstallmentModel, ExpenseModel, PersonModel):
             session.execute(delete(model))
 
+_ROLES: dict[str, tuple[bool, bool]] = {
+    "member": (True, False),
+    "debtor": (False, True),
+    "both": (True, True),
+}
+
+
+def roles_of(kind: str) -> tuple[bool, bool]:
+    """Return (can_own, can_be_debtor) for a setup shortcut name.
+
+    Example:
+        >>> roles_of("both")
+        (True, True)
+    """
+    return _ROLES[kind]
+
+
+def _resolve_roles(kind: str, can_own: bool | None, can_be_debtor: bool | None) -> tuple[bool, bool]:
+    """Explicit flags win over the setup shortcut `kind` (None = use shortcut)."""
+    default_own, default_debtor = roles_of(kind)
+    return (
+        default_own if can_own is None else can_own,
+        default_debtor if can_be_debtor is None else can_be_debtor,
+    )
+
 
 def seed_person(
     session_factory: SessionFactory,
@@ -86,18 +111,23 @@ def seed_person(
     is_offerer: bool = False,
     offering_percent: int = 0,
     active: bool = True,
+    can_own: bool | None = None,
+    can_be_debtor: bool | None = None,
 ) -> int:
     """Insert a person through ``PersonRepository.add_person``; return its id.
 
     ``type`` is the raw string 'member' or 'debtor'; money is in centavos.
     """
-    from core.domain import Person, PersonType
+    from core.domain import Person
     from db.repositories import PersonRepository
+
+    can_own, can_be_debtor = _resolve_roles(type, can_own, can_be_debtor)
 
     person = Person(
         id=None,
         name=name,
-        type=PersonType(type),
+        can_own=can_own,
+        can_be_debtor=can_be_debtor,
         gross_salary=gross_salary,
         salary_deductions=salary_deductions,
         is_tither=is_tither,
@@ -175,14 +205,17 @@ def make_form_values(
     is_tither: bool = False,
     is_offerer: bool = False,
     offering_percent_text: str = "0",
+    can_own: bool | None = None,
+    can_be_debtor: bool | None = None,
 ) -> "object":
     """Build a ``ui.dto.PersonFormValues`` (imported lazily; new in this feature)."""
-    from core.domain import PersonType
     from ui.dto import PersonFormValues
 
+    can_own, can_be_debtor = _resolve_roles(type, can_own, can_be_debtor)
     return PersonFormValues(
         name=name,
-        type=PersonType(type),
+        can_own=can_own,
+        can_be_debtor=can_be_debtor,
         gross_salary_text=gross_salary_text,
         salary_deductions_text=salary_deductions_text,
         is_tither=is_tither,

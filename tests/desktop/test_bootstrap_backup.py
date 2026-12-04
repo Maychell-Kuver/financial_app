@@ -135,7 +135,7 @@ def test_existing_db_at_001_creates_backup_and_migrates(app_dir: Path) -> None:
 
     backups = _backups(app_dir)
     assert len(backups) == 1
-    assert _current_revision(_db_path(app_dir)) == "008"
+    assert _current_revision(_db_path(app_dir)) == "009"
 
 
 def test_existing_db_backup_holds_pre_migration_state(app_dir: Path) -> None:
@@ -175,7 +175,7 @@ def test_fresh_database_seeds_without_backup(app_dir: Path) -> None:
     assert _db_path(app_dir).exists()
     assert _backups(app_dir) == []
     assert _person_count(app_dir) >= 1  # default person seeded
-    assert _current_revision(_db_path(app_dir)) == "008"
+    assert _current_revision(_db_path(app_dir)) == "009"
 
 
 def test_second_startup_at_head_creates_no_backup(app_dir: Path) -> None:
@@ -266,7 +266,7 @@ def test_db_at_003_with_old_rule_data_is_backed_up_and_corrected(
 
     assert len(_backups(app_dir)) == 1
     assert _current_revision(_backups(app_dir)[0]) == "003"
-    assert _current_revision(_db_path(app_dir)) == "008"
+    assert _current_revision(_db_path(app_dir)) == "009"
     rows = _installments(app_dir)
     # Purchase day 1 <= closing 3: competence moves to the previous month.
     assert rows[10] == ("2026-11-11", 10, 2026)

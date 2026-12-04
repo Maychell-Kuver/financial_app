@@ -23,6 +23,7 @@ from hypothesis import strategies as st
 from tests.pbt import pbt_settings
 
 from db.bootstrap import build_alembic_config
+from db.session import create_db_engine
 
 NEW_COLUMNS = [
     "type",
@@ -291,12 +292,26 @@ _bad_type = st.text(
 ).filter(lambda value: value not in ("member", "debtor"))
 
 
+@pytest.fixture
+def engine_at_005(tmp_path: Path):
+    """Engine on a database pinned at revision 005 (head no longer has `type`).
+
+    Migration 009 replaces `person.type` with role flags, so the type CHECK of
+    Property 9 only exists at 005; the property itself is unchanged.
+    """
+    path = tmp_path / "at005.db"
+    command.upgrade(build_alembic_config(f"sqlite:///{path}"), "005")
+    engine = create_db_engine(f"sqlite:///{path}")
+    yield engine
+    engine.dispose()
+
+
 # Feature: person-registration, Property 9: CHECK do tipo rejeita valores inválidos
 # Validates: Requirements 1.4
 @pbt_settings(100, deadline=None, suppress_health_check=list(HealthCheck))
 @given(bad_type=_bad_type, use_update=st.booleans())
 def test_property_9_check_rejects_invalid_type_and_keeps_data(
-    migrated_engine, bad_type: str, use_update: bool
+    engine_at_005, bad_type: str, use_update: bool
 ) -> None:
     from sqlalchemy import text
     from sqlalchemy.exc import IntegrityError
@@ -310,7 +325,7 @@ def test_property_9_check_rejects_invalid_type_and_keeps_data(
         if use_update
         else text("INSERT INTO person (name, type) VALUES ('Novo', :t)")
     )
-    with migrated_engine.connect() as conn:
+    with engine_at_005.connect() as conn:
         try:
             conn.execute(text("INSERT INTO person (id, name) VALUES (1, 'Base')"))
             before = conn.execute(select_all).all()

@@ -13,7 +13,6 @@ from core.domain import (
     Installment,
     Payment,
     Person,
-    PersonType,
     RechargeTerm,
     VoucherCard,
 )
@@ -126,11 +125,12 @@ def model_to_term(model: models.RechargeTerm) -> RechargeTerm:
 
 
 def person_to_model(person: Person) -> models.Person:
-    """Build the ORM row; flags become 0/1 and the type its string value."""
+    """Build the ORM row; flags and roles become 0/1."""
     return models.Person(
         id=person.id,
         name=person.name,
-        type=PersonType(person.type).value,
+        can_own=int(person.can_own),
+        can_be_debtor=int(person.can_be_debtor),
         gross_salary=person.gross_salary,
         salary_deductions=person.salary_deductions,
         is_tither=int(person.is_tither),
@@ -145,7 +145,8 @@ def model_to_person(model: models.Person) -> Person:
     return Person(
         id=model.id,
         name=model.name,
-        type=PersonType(model.type),
+        can_own=bool(model.can_own),
+        can_be_debtor=bool(model.can_be_debtor),
         gross_salary=model.gross_salary,
         salary_deductions=model.salary_deductions,
         is_tither=bool(model.is_tither),

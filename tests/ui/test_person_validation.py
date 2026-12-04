@@ -14,7 +14,6 @@ from hypothesis import strategies as st
 from tests.pbt import pbt_settings
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import PersonType
 from tests.ui.person_support import (
     make_form_values,
     reset_person_tables,
@@ -65,7 +64,7 @@ def invalid_cases(
     """
     kind = draw(
         st.sampled_from(
-            ["empty", "long", "duplicate", "money", "percent", "discount", "net"]
+            ["empty", "long", "duplicate", "money", "percent", "discount", "net", "roles"]
         )
     )
     if kind == "empty":
@@ -85,6 +84,8 @@ def invalid_cases(
     if kind == "percent":
         raw = draw(st.sampled_from(["101", "-1", "1000", "abc", "10.5", ""]))
         return _valid(is_offerer=True, offering_percent_text=raw), raw or None
+    if kind == "roles":
+        return _valid(can_own=False, can_be_debtor=False), "Membro"
     if kind == "discount":
         return _valid(salary_deductions_text="1000,01"), None
     # net < 0: tithe 10% + offering 90% of the rest leaves exactly -deductions.
@@ -158,7 +159,7 @@ def test_debtor_tither_and_offerer_values_are_kept_as_typed() -> None:
     person, errors = validate_person_form(values, [], None)
 
     assert errors == [] and person is not None
-    assert person.type is PersonType.DEBTOR
+    assert (person.can_own, person.can_be_debtor) == (False, True)
     assert (person.gross_salary, person.salary_deductions) == (500_000, 50_000)
     assert (person.is_tither, person.is_offerer, person.offering_percent) == (
         True,
@@ -190,3 +191,25 @@ def test_discount_equal_to_gross_is_accepted() -> None:
     )
 
     assert errors == [] and person is not None
+
+
+
+def test_person_without_any_role_is_rejected_naming_both_roles() -> None:
+    values = _valid(can_own=False, can_be_debtor=False)
+
+    person, errors = validate_person_form(values, [], None)
+
+    assert person is None
+    assert [e.message for e in errors] == ["Selecione ao menos um papel: Membro ou Devedor."]
+
+
+@pytest.mark.parametrize("roles", [(True, False), (False, True), (True, True)])
+def test_each_role_combination_with_at_least_one_flag_is_accepted(
+    roles: tuple[bool, bool],
+) -> None:
+    values = _valid(can_own=roles[0], can_be_debtor=roles[1])
+
+    person, errors = validate_person_form(values, [], None)
+
+    assert errors == [] and person is not None
+    assert (person.can_own, person.can_be_debtor) == roles

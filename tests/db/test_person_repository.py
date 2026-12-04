@@ -2,8 +2,7 @@
 
 Legacy methods (`add`, `get`, `list_all`, `list_with_ids`) must keep their
 signature and behavior (Req 1.10); the new methods are additive. Until the
-production code exists these fail at import (`PersonType`, `Person`) or on
-missing methods/columns.
+production code exists these fail on the missing flags, methods or columns.
 """
 
 from dataclasses import replace
@@ -16,13 +15,14 @@ from tests.pbt import pbt_settings
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.domain import Person, PersonType
+from core.domain import Person
 from db.repositories import PersonRepository, RecordNotFoundError
 
 EXPECTED_COLUMNS = {
     "id",
     "name",
-    "type",
+    "can_own",
+    "can_be_debtor",
     "gross_salary",
     "salary_deductions",
     "is_tither",
@@ -36,7 +36,8 @@ def _person(name: str = "Ana", **overrides: object) -> Person:
     values: dict[str, object] = dict(
         id=None,
         name=name,
-        type=PersonType.MEMBER,
+        can_own=True,
+        can_be_debtor=False,
         gross_salary=500_000,
         salary_deductions=50_000,
         is_tither=True,
@@ -61,7 +62,8 @@ def test_legacy_add_creates_active_member_with_defaults(session: Session) -> Non
     assert repo.get_person(person_id) == Person(
         id=person_id,
         name="Sueli",
-        type=PersonType.MEMBER,
+        can_own=True,
+        can_be_debtor=False,
         gross_salary=0,
         salary_deductions=0,
         is_tither=False,
@@ -74,7 +76,7 @@ def test_legacy_add_creates_active_member_with_defaults(session: Session) -> Non
 def test_legacy_get_list_all_and_list_with_ids_still_work(session: Session) -> None:
     repo = PersonRepository(session)
     sueli = repo.add("Sueli")
-    pai = repo.add_person(_person("Pai", type=PersonType.DEBTOR))
+    pai = repo.add_person(_person("Pai", can_own=False, can_be_debtor=True))
     assert repo.get(sueli) == "Sueli"
     assert repo.get(pai) == "Pai"
     assert repo.get(9999) is None
@@ -109,7 +111,7 @@ def test_update_person_changes_every_editable_field(session: Session) -> None:
     changed = _person(
         "Ana Maria",
         id=person_id,
-        type=PersonType.DEBTOR,
+        can_own=False, can_be_debtor=True,
         gross_salary=123_456,
         salary_deductions=1_000,
         is_tither=False,
@@ -135,7 +137,7 @@ def test_list_people_returns_all_ordered_by_name_including_inactive(
     repo = PersonRepository(session)
     repo.add_person(_person("Carlos"))
     repo.add_person(_person("Ana", active=False))
-    repo.add_person(_person("Bia", type=PersonType.DEBTOR))
+    repo.add_person(_person("Bia", can_own=False, can_be_debtor=True))
     assert [p.name for p in repo.list_people()] == ["Ana", "Bia", "Carlos"]
 
 
@@ -143,23 +145,67 @@ def test_list_people_empty_database_returns_empty_list(session: Session) -> None
     assert PersonRepository(session).list_people() == []
 
 
-# --- list_active_by_type -----------------------------------------------------
+# --- list_active_owners / list_active_debtors --------------------------------
 
 
-def test_list_active_by_type_filters_by_type_and_active(session: Session) -> None:
+def test_list_active_owners_and_debtors_filter_by_flag_and_active(
+    session: Session,
+) -> None:
     repo = PersonRepository(session)
     repo.add_person(_person("Membro Ativo"))
     repo.add_person(_person("Membro Inativo", active=False))
-    repo.add_person(_person("Devedor Ativo", type=PersonType.DEBTOR))
-    repo.add_person(_person("Devedor Inativo", type=PersonType.DEBTOR, active=False))
-    members = repo.list_active_by_type(PersonType.MEMBER)
-    debtors = repo.list_active_by_type(PersonType.DEBTOR)
-    assert [p.name for p in members] == ["Membro Ativo"]
+    repo.add_person(_person("Devedor Ativo", can_own=False, can_be_debtor=True))
+    repo.add_person(
+        _person("Devedor Inativo", can_own=False, can_be_debtor=True, active=False)
+    )
+    owners = repo.list_active_owners()
+    debtors = repo.list_active_debtors()
+    assert [p.name for p in owners] == ["Membro Ativo"]
     assert [p.name for p in debtors] == ["Devedor Ativo"]
 
 
-def test_list_active_by_type_empty_when_nobody_matches(session: Session) -> None:
-    assert PersonRepository(session).list_active_by_type(PersonType.DEBTOR) == []
+def test_person_with_both_flags_appears_in_owners_and_debtors(
+    session: Session,
+) -> None:
+    repo = PersonRepository(session)
+    repo.add_person(_person("Esposa", can_own=True, can_be_debtor=True))
+    repo.add_person(_person("Amigo", can_own=False, can_be_debtor=True))
+    assert [p.name for p in repo.list_active_owners()] == ["Esposa"]
+    assert [p.name for p in repo.list_active_debtors()] == ["Amigo", "Esposa"]
+
+
+def test_list_active_owners_and_debtors_empty_when_nobody_matches(
+    session: Session,
+) -> None:
+    repo = PersonRepository(session)
+    assert repo.list_active_owners() == []
+    assert repo.list_active_debtors() == []
+
+
+def test_list_active_by_type_was_replaced(session: Session) -> None:
+    assert not hasattr(PersonRepository(session), "list_active_by_type")
+
+
+def test_add_person_without_any_role_raises_invalid_record(session: Session) -> None:
+    from db.repositories import InvalidRecordValueError
+
+    repo = PersonRepository(session)
+    with pytest.raises(InvalidRecordValueError) as caught:
+        repo.add_person(_person("Sem Papel", can_own=False, can_be_debtor=False))
+    assert "roles" in str(caught.value)
+
+
+def test_update_person_removing_every_role_raises_invalid_record(
+    session: Session,
+) -> None:
+    from db.repositories import InvalidRecordValueError
+
+    repo = PersonRepository(session)
+    person_id = repo.add_person(_person())
+    with pytest.raises(InvalidRecordValueError):
+        repo.update_person(
+            _person(id=person_id, can_own=False, can_be_debtor=False)
+        )
 
 
 # --- set_active --------------------------------------------------------------
@@ -209,10 +255,14 @@ _name = st.text(
 
 @st.composite
 def valid_people(draw: st.DrawFn) -> Person:
+    can_own, can_be_debtor = draw(
+        st.sampled_from([(True, False), (False, True), (True, True)])
+    )
     return Person(
         id=None,
         name=draw(_name),
-        type=draw(st.sampled_from(list(PersonType))),
+        can_own=can_own,
+        can_be_debtor=can_be_debtor,
         gross_salary=draw(st.integers(0, 10**9)),
         salary_deductions=draw(st.integers(0, 10**9)),
         is_tither=draw(st.booleans()),

@@ -5,7 +5,7 @@ ImportError. Runs headless (offscreen) against a real migrated SQLite.
 
 Contract assumed for the view (mirrors CardFormDialog):
 ``PersonFormDialog(viewmodel, person_id, parent)`` with ``person_id=None`` for
-create mode, widgets ``name_edit``, ``type_combo``, ``gross_salary_edit``,
+create mode, widgets ``name_edit``, ``gross_salary_edit``,
 ``deductions_edit``, ``tither_check``, ``tithe_label``, ``offerer_check``,
 ``offering_percent_edit``, ``offering_label``, ``net_salary_label``,
 ``error_label`` and the handler ``on_accept()``.
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QDialog, QLabel, QLineEdit
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain.person import Person, PersonType
+from core.domain.person import Person
 from db.repositories import PersonRepository
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.person_management import PersonManagementViewModel
@@ -41,10 +41,10 @@ def _settle() -> None:
     QCoreApplication.processEvents()
 
 
-def _people_rows(session_factory: SessionFactory) -> list[tuple[str, str, int, int]]:
+def _people_rows(session_factory: SessionFactory) -> list[tuple[str, int, int, int, int]]:
     with unit_of_work(session_factory) as session:
         rows = session.execute(
-            text("SELECT name, type, gross_salary, salary_deductions FROM person")
+            text("SELECT name, can_own, can_be_debtor, gross_salary, salary_deductions FROM person")
         )
         return sorted(tuple(r) for r in rows)
 
@@ -53,7 +53,8 @@ def _seed_person(session_factory: SessionFactory, **overrides: object) -> int:
     fields: dict[str, object] = {
         "id": None,
         "name": "Sueli",
-        "type": PersonType.MEMBER,
+        "can_own": True,
+        "can_be_debtor": False,
         "gross_salary": 500_000,
         "salary_deductions": 50_000,
         "is_tither": True,
@@ -103,8 +104,10 @@ def test_initial_state_in_create_mode(
     """Req 5.1: empty name, checkboxes off, R$ 0,00 salary and deductions."""
     dialog = PersonFormDialog(vm, None, None)
     assert dialog.name_edit.text() == ""
-    assert dialog.type_combo.count() == 2
-    assert [dialog.type_combo.itemText(i) for i in range(2)] == ["Membro", "Devedor"]
+    assert dialog.owner_check.text() == "Membro (pode ser dono)"
+    assert dialog.debtor_check.text() == "Devedor (pode ser devedor)"
+    assert dialog.owner_check.isChecked()
+    assert not dialog.debtor_check.isChecked()
     assert not dialog.tither_check.isChecked()
     assert not dialog.offerer_check.isChecked()
     assert dialog.tither_check.text() == "Dizimista"
@@ -212,11 +215,12 @@ def test_edit_mode_prefills_and_shows_calculated_values(
     qt_app: object, session_factory: SessionFactory, vm: PersonManagementViewModel
 ) -> None:
     """Req 5.8: stored values fill the form; tithe, offering and net are shown."""
-    person_id = _seed_person(session_factory, type=PersonType.DEBTOR)
+    person_id = _seed_person(session_factory, can_own=False, can_be_debtor=True)
     dialog = PersonFormDialog(vm, person_id, None)
     _settle()
     assert dialog.name_edit.text() == "Sueli"
-    assert dialog.type_combo.currentText() == "Devedor"
+    assert not dialog.owner_check.isChecked()
+    assert dialog.debtor_check.isChecked()
     assert reais_digits(dialog.gross_salary_edit) == "5.000,00"
     assert reais_digits(dialog.deductions_edit) == "500,00"
     assert dialog.tither_check.isChecked()
@@ -266,8 +270,33 @@ def test_valid_create_persists_and_accepts(
     dialog.on_accept()
     assert dialog.result() == QDialog.DialogCode.Accepted
     assert _people_rows(session_factory) == sorted(
-        [*before, ("Ana", "member", 100_000, 10_000)]
+        [*before, ("Ana", 1, 0, 100_000, 10_000)]
     )
+
+
+def test_both_roles_can_be_saved_together(
+    qt_app: object, session_factory: SessionFactory, vm: PersonManagementViewModel
+) -> None:
+    dialog = PersonFormDialog(vm, None, None)
+    _fill(dialog, "Esposa")
+    dialog.debtor_check.setChecked(True)
+    dialog.on_accept()
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert ("Esposa", 1, 1, 0, 0) in _people_rows(session_factory)
+
+
+def test_saving_without_any_role_shows_error_and_saves_nothing(
+    qt_app: object, session_factory: SessionFactory, vm: PersonManagementViewModel
+) -> None:
+    before = _people_rows(session_factory)
+    dialog = PersonFormDialog(vm, None, None)
+    _fill(dialog, "Sem Papel")
+    dialog.owner_check.setChecked(False)
+    dialog.on_accept()
+    assert dialog.result() != QDialog.DialogCode.Accepted
+    assert "Membro" in dialog.error_label.text()
+    assert "Devedor" in dialog.error_label.text()
+    assert _people_rows(session_factory) == before
 
 
 def test_valid_edit_updates_same_record(

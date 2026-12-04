@@ -15,7 +15,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import PersonType, RechargeTerm, VoucherCard
+from core.domain import RechargeTerm, VoucherCard
 from core.services.recharge_terms import current_term
 from db.repositories import (
     DuplicatePaymentMethodNameError,
@@ -70,7 +70,7 @@ class _VoucherHasExpensesError(Exception):
 
 
 class _InvalidOwnerError(Exception):
-    """Private: the chosen owner is not an active member."""
+    """Private: the chosen owner is not an active person who can own."""
 
     def __init__(self, owner_id: int) -> None:
         super().__init__(f"owner {owner_id!r} is not an active member")
@@ -115,9 +115,9 @@ def _blocked_delete_message(nickname: str, count: int) -> str:
     )
 
 
-def _require_active_member(session: Session, owner_id: int) -> None:
+def _require_active_owner(session: Session, owner_id: int) -> None:
     person = PersonRepository(session).get_person(owner_id)
-    if person is None or person.type is not PersonType.MEMBER or not person.active:
+    if person is None or not person.can_own or not person.active:
         raise _InvalidOwnerError(owner_id)
 
 
@@ -213,7 +213,7 @@ class VoucherManagementViewModel:
         return f"{today.month:02d}/{today.year}"
 
     def list_owners(self) -> list[PersonRef]:
-        """Active members, ordered by name, who can own a Vale.
+        """Active people who can own (members), ordered by name, for a Vale.
 
         Raises:
             VoucherLoadError: "Não foi possível carregar os vales."
@@ -342,7 +342,7 @@ class VoucherManagementViewModel:
 
     @staticmethod
     def _create_in(session: Session, data: ValidatedVoucher) -> int:
-        _require_active_member(session, data.owner_id)
+        _require_active_owner(session, data.owner_id)
         methods = PaymentMethodRepository(session)
         ensure_nickname_free(methods, data.nickname, None)
         method_id = methods.add(data.nickname, "voucher")
@@ -365,7 +365,7 @@ class VoucherManagementViewModel:
     ) -> int:
         current = _require_voucher(session, voucher_id)
         if data.owner_id != current.owner_person_id:
-            _require_active_member(session, data.owner_id)
+            _require_active_owner(session, data.owner_id)
         self._rename(session, current, data.nickname)
         tithe, offering = _owner_pay_flags(session, data)
         VoucherCardRepository(session).update(
