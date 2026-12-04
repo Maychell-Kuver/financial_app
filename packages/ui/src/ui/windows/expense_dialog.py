@@ -23,7 +23,11 @@ from ui.viewmodels.expense_form import (
     render_preview_text,
 )
 from ui.viewmodels.references import ReferenceDataViewModel
-from ui.windows._expense_dialog_build import DialogReferences, build_form
+from ui.windows._expense_dialog_build import (
+    MAX_INSTALLMENTS,
+    DialogReferences,
+    build_form,
+)
 
 from PySide6.QtWidgets import QDialog, QWidget
 
@@ -144,6 +148,17 @@ class ExpenseDialog(QDialog):
         self.modality_combo.setVisible(visibility.show_modality)
         self.debtor_label.setVisible(visibility.show_debtor)
         self.debtor_combo.setVisible(visibility.show_debtor)
+        self._apply_installment_lock(visibility.lock_installments)
+
+    def _apply_installment_lock(self, locked: bool) -> None:
+        """Fix the installments at 1 for a Vale; restore the full range otherwise."""
+        spin = self.installments_spin
+        if locked:
+            spin.setValue(1)
+            spin.setMaximum(1)
+        else:
+            spin.setMaximum(MAX_INSTALLMENTS)
+        spin.setEnabled(not locked)
 
     def refresh_preview(self) -> None:
         """Rebuild the live installment preview label from the current draft."""

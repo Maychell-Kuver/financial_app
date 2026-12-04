@@ -73,6 +73,8 @@ class FieldVisibility:
     show_debtor: bool  # selected category requires a debtor
     # total_installments > 1; defaulted so existing constructors stay valid
     show_value_type: bool = False
+    # Vale spends like debit: the installment count is fixed at 1 (defaulted too)
+    lock_installments: bool = False
 
 
 @dataclass(frozen=True)
@@ -331,3 +333,88 @@ class PersonOperationResult:
     person_id: int | None = None
     errors: tuple[PersonFieldError, ...] = ()
     message: str | None = None
+
+
+# --- Vale (voucher card) ----------------------------------------------------
+
+VoucherFieldName = Literal["nickname", "owner", "amount", "recharge_day", "valid_from"]
+RechargeEditMode = Literal["correct_current", "new_from_month"]
+
+
+@dataclass(frozen=True)
+class VoucherRow:
+    """A Vale as listed in VouchersDialog (read side).
+
+    ``amount_centavos`` and ``recharge_day`` come from the recharge term in force
+    today; both are None while no term has started.
+
+    Example:
+        >>> VoucherRow(1, 4, "Alelo", 2, "Sueli", 80_000, 5).owner_name
+        'Sueli'
+    """
+
+    id: int
+    payment_method_id: int
+    nickname: str
+    owner_id: int
+    owner_name: str
+    amount_centavos: int | None
+    recharge_day: int | None
+
+
+@dataclass(frozen=True)
+class VoucherFormValues:
+    """Raw values typed in the Vale form; ``owner_id`` is the chosen combo data.
+
+    ``valid_from`` is "MM/AAAA"; it is the first month of the term created on
+    create and in ``new_from_month`` edits, and ignored in ``correct_current``.
+
+    Example:
+        >>> VoucherFormValues("Alelo", 2, "800,00", "5", "12/2026").amount
+        '800,00'
+    """
+
+    nickname: str
+    owner_id: int | None
+    amount: str
+    recharge_day: str
+    valid_from: str
+
+
+@dataclass(frozen=True)
+class VoucherFieldError:
+    """A validation failure attached to one Vale form field (pt-BR message).
+
+    Example:
+        >>> VoucherFieldError("amount", "Valor inválido").field
+        'amount'
+    """
+
+    field: VoucherFieldName
+    message: str
+
+
+@dataclass(frozen=True)
+class VoucherOperationResult:
+    """Outcome of Vale create/update/delete.
+
+    ok=True  -> voucher_id set for create/update, None for delete.
+    ok=False -> field_errors (validation, duplicate, owner) and/or message.
+
+    Example:
+        >>> VoucherOperationResult(ok=False, message="Falha").messages
+        ['Falha']
+    """
+
+    ok: bool
+    voucher_id: int | None = None
+    field_errors: tuple[VoucherFieldError, ...] = ()
+    message: str | None = None
+
+    @property
+    def messages(self) -> list[str]:
+        """Every user-facing message, field errors first, for error_label."""
+        texts = [error.message for error in self.field_errors]
+        if self.message is not None:
+            texts.append(self.message)
+        return texts

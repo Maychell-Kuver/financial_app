@@ -1,7 +1,7 @@
 """MainWindow — the master-detail shell listing a period's installments.
 
 The window has a menu bar (``Gastos`` > "Lançar gasto"; ``Cadastros`` > "Cartões",
-"Pessoas"), a ``MonthSelector`` on top and a ``QTableWidget`` of the period's
+"Vales", "Pessoas"), a ``MonthSelector`` on top and a ``QTableWidget`` of the period's
 installments below. It takes an injected ``session_factory`` (defaulting to the real one from
 ``db.session``) so tests can bind it to a migrated engine. The window is a thin
 view: it reads rows from ``InstallmentListViewModel`` and reloads whenever the
@@ -26,6 +26,7 @@ from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.people_dialog import PeopleDialog
+from ui.windows.vouchers_dialog import VouchersDialog
 
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
@@ -79,10 +80,21 @@ class _PeopleDialogFactory(Protocol):
     def __call__(self) -> _Dialog: ...
 
 
+class _VouchersDialogFactory(Protocol):
+    """A zero-argument factory building the Vales dialog on demand.
+
+    The real factory returns a ``VouchersDialog`` parented to the window; tests
+    inject a factory returning a stub so no real modal opens under offscreen.
+    """
+
+    def __call__(self) -> _Dialog: ...
+
+
 logger = logging.getLogger(__name__)
 
 _CARDS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de cartões."
 _PEOPLE_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de pessoas."
+_VOUCHERS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de vales."
 _CARDS_FAILURE_TIMEOUT_MS = 5000
 
 _COLUMN_HEADERS = (
@@ -152,6 +164,7 @@ class MainWindow(QMainWindow):
         dialog_factory: _DialogFactory | None = None,
         cards_dialog_factory: _CardsDialogFactory | None = None,
         people_dialog_factory: _PeopleDialogFactory | None = None,
+        vouchers_dialog_factory: _VouchersDialogFactory | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
@@ -159,7 +172,8 @@ class MainWindow(QMainWindow):
         opening a real modal; it defaults to building a real ``ExpenseDialog``
         parented to this window. ``cards_dialog_factory`` does the same for the
         "Cartões" action, defaulting to a real ``CardsDialog``;
-        ``people_dialog_factory`` does the same for "Pessoas" (``PeopleDialog``).
+        ``people_dialog_factory`` does the same for "Pessoas" (``PeopleDialog``)
+        and ``vouchers_dialog_factory`` for "Vales" (``VouchersDialog``).
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
@@ -170,16 +184,21 @@ class MainWindow(QMainWindow):
         self._people_dialog_factory = (
             people_dialog_factory or self._default_people_dialog_factory
         )
+        self._vouchers_dialog_factory = (
+            vouchers_dialog_factory or self._default_vouchers_dialog_factory
+        )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
         self.launch_action = QAction("Lançar gasto", self)
         self.cards_action = QAction("Cartões", self)
+        self.vouchers_action = QAction("Vales", self)
         self.people_action = QAction("Pessoas", self)
         self._build_layout()
         self._build_menu_bar()
         self.selector.period_changed.connect(self._reload)
         self.launch_action.triggered.connect(self._open_expense_dialog)
         self.cards_action.triggered.connect(self._open_cards_dialog)
+        self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
         self.people_action.triggered.connect(self._open_people_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
 
@@ -230,6 +249,35 @@ class MainWindow(QMainWindow):
             _CARDS_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
         )
 
+    def _default_vouchers_dialog_factory(self) -> _Dialog:
+        """Build the real Vales dialog parented to this window."""
+        return VouchersDialog(self._session_factory, parent=self)
+
+    def _open_vouchers_dialog(self) -> None:
+        """Open the Vales dialog; reload the selected period once it closes.
+
+        Mirrors the cards action: any normal close reloads, and a failure while
+        building or running the dialog is reported without reloading.
+        """
+        try:
+            self._vouchers_dialog_factory().exec()
+        except Exception as exc:
+            self._report_vouchers_dialog_failure(exc)
+            return
+        self._reload(self.selector.selected_year(), self.selector.selected_month())
+
+    def _report_vouchers_dialog_failure(self, exc: Exception) -> None:
+        """Log the failure as JSON and tell the user in the status bar.
+
+        Example: ``{"event": "vouchers_dialog_failed", "error": "RuntimeError"}``.
+        """
+        logger.error(
+            json.dumps({"event": "vouchers_dialog_failed", "error": type(exc).__name__})
+        )
+        self.statusBar().showMessage(
+            _VOUCHERS_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
+        )
+
     def _default_people_dialog_factory(self) -> _Dialog:
         """Build the real people dialog parented to this window."""
         return PeopleDialog(self._session_factory, parent=self)
@@ -270,6 +318,7 @@ class MainWindow(QMainWindow):
         bar.addMenu("Gastos").addAction(self.launch_action)
         registers = bar.addMenu("Cadastros")
         registers.addAction(self.cards_action)
+        registers.addAction(self.vouchers_action)
         registers.addAction(self.people_action)
     def _build_table(self) -> QTableWidget:
         """Create the installments table with its pt-BR column headers."""

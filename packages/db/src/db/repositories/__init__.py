@@ -21,6 +21,8 @@ from db.repositories.payment_method import (
     PaymentMethodRepository,
 )
 from db.repositories.person import PersonRepository
+from db.repositories.recharge_term import RechargeTermRepository
+from db.repositories.voucher_card import VoucherCardRepository
 
 __all__ = [
     "CARD_DAY_MAX",
@@ -36,5 +38,7 @@ __all__ = [
     "PaymentMethodInUseError",
     "PaymentMethodRepository",
     "PersonRepository",
+    "RechargeTermRepository",
     "RecordNotFoundError",
+    "VoucherCardRepository",
 ]

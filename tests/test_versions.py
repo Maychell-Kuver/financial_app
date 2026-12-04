@@ -15,11 +15,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump for moving the per-package `dev` extras to the root
 # `[dependency-groups]` (test tooling only, no behavior change), and another
 # PATCH bump for the test-suite speed-up (shared template DB fixtures, dev/ci
-# Hypothesis budgets, pytest-xdist; test tooling only, no behavior change).
+# Hypothesis budgets, pytest-xdist; test tooling only, no behavior change),
+# plus a MINOR bump of core/db/ui for the Vale (voucher card) feature.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.4.2",
-    "packages/db/pyproject.toml": "0.7.2",
-    "packages/ui/pyproject.toml": "0.11.0",
+    "packages/core/pyproject.toml": "0.5.0",
+    "packages/db/pyproject.toml": "0.8.0",
+    "packages/ui/pyproject.toml": "0.12.0",
     "apps/desktop/pyproject.toml": "0.5.1",
 }
 

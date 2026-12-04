@@ -36,6 +36,10 @@ from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_people_check import check_people
 
 
+# payment_method.type of a Vale; it settles on the purchase date like debit.
+VOUCHER_TYPE = "voucher"
+
+
 def split_centavos(total_amount: int, total_installments: int) -> list[int]:
     """Split a centavos total into installments, remainder on the first.
 
@@ -69,16 +73,20 @@ def compute_visibility(
     ``total_installments`` is greater than 1 (Requirements 1.1, 1.2, 8.2); the
     default of 1 keeps it hidden for callers that do not pass the count.
 
+    A Vale (``"voucher"``) spends like debit, so it has no modality selector and
+    its installment count is locked at 1.
+
     Example:
         >>> compute_visibility("card", True)
-        FieldVisibility(show_modality=True, show_debtor=True, show_value_type=False)
-        >>> compute_visibility("pix", False, 12)
-        FieldVisibility(show_modality=False, show_debtor=False, show_value_type=True)
+        FieldVisibility(show_modality=True, show_debtor=True, show_value_type=False, lock_installments=False)
+        >>> compute_visibility("voucher", False).lock_installments
+        True
     """
     return FieldVisibility(
         show_modality=(payment_method_type == "card"),
         show_debtor=category_requires_debtor,
         show_value_type=(total_installments > 1),
+        lock_installments=(payment_method_type == VOUCHER_TYPE),
     )
 
 
@@ -300,11 +308,33 @@ def _has_required_date(draft: ExpenseDraft) -> bool:
 
 def _check_required_date(draft: ExpenseDraft) -> str | None:
     """Reject a missing required date for non-credit methods (Requirement 10.2)."""
-    if draft.payment_method_type == "card" or _has_required_date(draft):
+    # Vale has its own, stricter date rule (_check_voucher_purchase_date).
+    exempt = ("card", VOUCHER_TYPE)
+    if draft.payment_method_type in exempt or _has_required_date(draft):
         return None
     return (
         f"Data obrigatória ausente para a forma '{draft.payment_method_type}':"
         " informe a data de compra ou a data de vencimento."
+    )
+
+
+def _check_voucher_purchase_date(draft: ExpenseDraft) -> str | None:
+    """A Vale balance depends on when the money was spent: purchase date required."""
+    if draft.payment_method_type != VOUCHER_TYPE or draft.purchase_date is not None:
+        return None
+    return (
+        f"Data de compra obrigatória para o Vale: recebido {draft.purchase_date!r}."
+        " Informe a data da compra."
+    )
+
+
+def _check_voucher_installments(draft: ExpenseDraft) -> str | None:
+    """A Vale is debited at once, so it accepts exactly one parcela."""
+    if draft.payment_method_type != VOUCHER_TYPE or draft.total_installments == 1:
+        return None
+    return (
+        f"Parcelas inválidas para o Vale: {draft.total_installments}."
+        " O Vale aceita apenas 1 parcela."
     )
 
 
@@ -327,6 +357,8 @@ _VALIDATION_RULES = (
     _check_current_installment,
     _check_ref_month,
     _check_required_date,
+    _check_voucher_purchase_date,
+    _check_voucher_installments,
     _check_split,
 )
 

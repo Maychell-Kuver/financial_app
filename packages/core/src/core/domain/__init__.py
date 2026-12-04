@@ -3,5 +3,15 @@ from core.domain.payment import Payment
 from core.domain.expense import Expense
 from core.domain.card import Card
 from core.domain.person import Person, PersonType
+from core.domain.voucher import RechargeTerm, VoucherCard
 
-__all__ = ["Installment", "Payment", "Expense", "Card", "Person", "PersonType"]
+__all__ = [
+    "Installment",
+    "Payment",
+    "Expense",
+    "Card",
+    "Person",
+    "PersonType",
+    "RechargeTerm",
+    "VoucherCard",
+]

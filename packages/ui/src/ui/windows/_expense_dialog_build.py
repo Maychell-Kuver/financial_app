@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 
 _MODALITIES: tuple[tuple[str, str], ...] = (("Crédito", "credit"), ("Débito", "debit"))
 
+# Upper bound of the installments spin; a Vale locks it at 1 (see ExpenseDialog).
+MAX_INSTALLMENTS = 360
+
 # Combo entries for the value-type selector (first entry is the default).
 _VALUE_TYPES: tuple[tuple[str, str], ...] = (
     ("Valor da parcela", "installment"),
@@ -129,7 +132,7 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     dialog.name_edit = QLineEdit(dialog)
     dialog.amount_edit = QLineEdit(dialog)
     dialog.installments_spin = QSpinBox(dialog)
-    dialog.installments_spin.setRange(1, 360)
+    dialog.installments_spin.setRange(1, MAX_INSTALLMENTS)
     _attach_installment_mode_widgets(dialog)
     dialog.purchase_date_edit = QLineEdit(dialog)
     dialog.due_date_edit = QLineEdit(dialog)

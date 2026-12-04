@@ -7,7 +7,16 @@ place avoids spreading isoformat()/fromisoformat() calls across repositories.
 
 from datetime import date
 
-from core.domain import Card, Expense, Installment, Payment, Person, PersonType
+from core.domain import (
+    Card,
+    Expense,
+    Installment,
+    Payment,
+    Person,
+    PersonType,
+    RechargeTerm,
+    VoucherCard,
+)
 
 from db import models
 
@@ -63,6 +72,49 @@ def model_to_card(model: models.Card) -> Card:
         bank=model.bank,
         closing_day=model.closing_day,
         due_day=model.due_day,
+    )
+
+
+# --- Voucher card and recharge term ---------------------------------------
+
+
+def voucher_to_model(voucher: VoucherCard) -> models.VoucherCard:
+    return models.VoucherCard(
+        id=voucher.id,
+        payment_method_id=voucher.payment_method_id,
+        owner_person_id=voucher.owner_person_id,
+        nickname=voucher.nickname,
+    )
+
+
+def model_to_voucher(model: models.VoucherCard) -> VoucherCard:
+    return VoucherCard(
+        id=model.id,
+        payment_method_id=model.payment_method_id,
+        owner_person_id=model.owner_person_id,
+        nickname=model.nickname,
+    )
+
+
+def term_to_model(term: RechargeTerm) -> models.RechargeTerm:
+    return models.RechargeTerm(
+        id=term.id,
+        voucher_card_id=term.voucher_card_id,
+        valid_from_year=term.valid_from_year,
+        valid_from_month=term.valid_from_month,
+        amount_centavos=term.amount_centavos,
+        recharge_day=term.recharge_day,
+    )
+
+
+def model_to_term(model: models.RechargeTerm) -> RechargeTerm:
+    return RechargeTerm(
+        id=model.id,
+        voucher_card_id=model.voucher_card_id,
+        valid_from_year=model.valid_from_year,
+        valid_from_month=model.valid_from_month,
+        amount_centavos=model.amount_centavos,
+        recharge_day=model.recharge_day,
     )
 
 

@@ -11,6 +11,7 @@ from db.models.installment import Installment
 from db.models.payment import Payment
 from db.models.payment_method import PaymentMethod
 from db.models.person import Person
+from db.models.voucher import RechargeTerm, VoucherCard
 
 __all__ = [
     "Card",
@@ -20,4 +21,6 @@ __all__ = [
     "Payment",
     "PaymentMethod",
     "Person",
+    "RechargeTerm",
+    "VoucherCard",
 ]

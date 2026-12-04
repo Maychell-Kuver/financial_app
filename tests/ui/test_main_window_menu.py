@@ -44,16 +44,19 @@ def test_gastos_menu_contains_launch_action(
     assert gastos.actions()[0] is window.launch_action
 
 
-def test_cadastros_menu_has_cards_then_people(
+def test_cadastros_menu_has_cards_then_vouchers_then_people(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
+    # Contract change (voucher-card feature): "Vales" now sits between "Cartões"
+    # and "Pessoas". The cards/people positions and identities are still pinned.
     window = MainWindow(session_factory=session_factory)
 
     cadastros = _top_menus(window)["Cadastros"]
 
-    assert _action_texts(cadastros) == ["Cartões", "Pessoas"]
+    assert _action_texts(cadastros) == ["Cartões", "Vales", "Pessoas"]
     assert cadastros.actions()[0] is window.cards_action
-    assert cadastros.actions()[1] is window.people_action
+    assert cadastros.actions()[1] is window.vouchers_action
+    assert cadastros.actions()[2] is window.people_action
 
 
 def test_actions_are_enabled_and_have_no_shortcut(

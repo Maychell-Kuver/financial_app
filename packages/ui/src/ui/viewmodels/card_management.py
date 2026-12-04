@@ -24,6 +24,11 @@ from db.repositories import (
 from ui.dto import CardFieldError, CardFormValues, CardOperationResult, CardRow
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.card_validation import ValidatedCard, validate_card_form
+from ui.viewmodels.payment_method_support import (
+    duplicate_message,
+    ensure_nickname_free,
+    expenses_phrase,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,19 +55,11 @@ class CardHasExpensesError(Exception):
         self.count: int = count
 
 
-def _expenses_phrase(count: int) -> str:
-    return "1 gasto vinculado" if count == 1 else f"{count} gastos vinculados"
-
-
 def _blocked_delete_message(nickname: str, count: int) -> str:
     return (
         f"Não é possível excluir o cartão '{nickname}': "
-        f"há {_expenses_phrase(count)}."
+        f"há {expenses_phrase(count)}."
     )
-
-
-def _duplicate_message(typed_nickname: str) -> str:
-    return f"Já existe uma forma de pagamento com o apelido '{typed_nickname}'."
 
 
 def _log_failure(operation: str, exc: Exception) -> None:
@@ -100,20 +97,6 @@ def _to_domain(
         due_day=card.due_day,
         id=card_id,
     )
-
-
-def _ensure_nickname_free(
-    methods: PaymentMethodRepository, nickname: str, own_id: int | None
-) -> None:
-    """Raise DuplicatePaymentMethodNameError if another method has the name.
-
-    Case-insensitive; ``own_id`` (the card's own payment method) is ignored.
-    Example:
-        >>> _ensure_nickname_free(methods, "Nubank", None)  # raises if taken
-    """
-    existing_id = methods.find_id_by_name_casefold(nickname)
-    if existing_id is not None and existing_id != own_id:
-        raise DuplicatePaymentMethodNameError(nickname)
 
 
 class CardManagementViewModel:
@@ -212,7 +195,7 @@ class CardManagementViewModel:
             with unit_of_work(self._session_factory) as session:
                 card_id = operation(session)
         except DuplicatePaymentMethodNameError:
-            error = CardFieldError("nickname", _duplicate_message(typed_nickname))
+            error = CardFieldError("nickname", duplicate_message(typed_nickname))
             return CardOperationResult(False, field_errors=(error,))
         except RecordNotFoundError as exc:
             message = f"Cartão não encontrado (id {exc.identifier})."
@@ -231,7 +214,7 @@ class CardManagementViewModel:
     @staticmethod
     def _create_in(session: Session, card: ValidatedCard) -> int:
         methods = PaymentMethodRepository(session)
-        _ensure_nickname_free(methods, card.nickname, None)
+        ensure_nickname_free(methods, card.nickname, None)
         method_id = methods.add(card.nickname, "card")
         saved = CardRepository(session).add(_to_domain(card, method_id, None))
         assert saved.id is not None
@@ -244,7 +227,7 @@ class CardManagementViewModel:
         if current is None:
             raise RecordNotFoundError("card", card_id)
         methods = PaymentMethodRepository(session)
-        _ensure_nickname_free(methods, card.nickname, current.payment_method_id)
+        ensure_nickname_free(methods, card.nickname, current.payment_method_id)
         # Case-only changes differ as strings, so they do rename the method.
         if card.nickname != current.nickname:
             methods.update_name(current.payment_method_id, card.nickname)
