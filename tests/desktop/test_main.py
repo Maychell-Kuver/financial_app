@@ -19,9 +19,14 @@ from desktop.main import main
 class _FakeWindow:
     def __init__(self) -> None:
         self.shown = False
+        self.maximized = False
 
     def show(self) -> None:
         self.shown = True
+
+    def showMaximized(self) -> None:
+        self.shown = True
+        self.maximized = True
 
 
 class _FakeApp:
@@ -102,6 +107,13 @@ def test_main_window_is_shown(spy: _StartupSpy) -> None:
     main()
 
     assert spy.window.shown is True
+
+
+def test_main_window_opens_maximized(spy: _StartupSpy) -> None:
+    """The window fills the available screen area (maximized, not fullscreen)."""
+    main()
+
+    assert spy.window.maximized is True
 
 
 def test_main_window_uses_the_ui_window() -> None:

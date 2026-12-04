@@ -1,8 +1,7 @@
 """Headless Qt tests for ui.windows.main_window.MainWindow.
 
-MainWindow is the master-detail shell: a MonthSelector on top, a table bound to
-``InstallmentListViewModel`` rows in the middle, and a bottom bar with the "Lançar
-gasto" button. It takes an injected ``session_factory`` so the tests bind it to
+MainWindow is the master-detail shell: a menu bar with the "Lançar gasto" action,
+a MonthSelector on top and a table bound to ``InstallmentListViewModel`` rows. It takes an injected ``session_factory`` so the tests bind it to
 the migrated engine, seed a couple of expenses (with installments), and assert
 the table shows the
 period's rows and reloads when the period changes.
@@ -150,13 +149,13 @@ def test_table_reloads_when_period_changes(
     assert window.table.item(0, 0).text() == "Compra Fev"
 
 
-def test_launch_button_exists_with_pt_br_label(
+def test_launch_action_exists_with_pt_br_label(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
-    """The bottom bar carries the 'Lançar gasto' button."""
+    """The menu bar carries the 'Lançar gasto' action."""
     window = MainWindow(session_factory=session_factory)
 
-    assert window.launch_button.text() == "Lançar gasto"
+    assert window.launch_action.text() == "Lançar gasto"
 
 
 class _RecordingDialogFactory:
@@ -241,7 +240,7 @@ def test_clicking_launch_opens_the_expense_dialog(
     factory = _RecordingDialogFactory(QDialog.DialogCode.Rejected)
     window = MainWindow(session_factory=session_factory, dialog_factory=factory)
 
-    window.launch_button.click()
+    window.launch_action.trigger()
 
     assert factory.invoked
 
@@ -260,7 +259,7 @@ def test_dialog_accept_refreshes_the_table(
     window = MainWindow(session_factory=session_factory, dialog_factory=factory)
     assert window.table.rowCount() == 0
 
-    window.launch_button.click()
+    window.launch_action.trigger()
 
     assert window.table.rowCount() == 1
     assert window.table.item(0, 0).text() == "Compra via Dialog"

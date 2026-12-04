@@ -1,6 +1,6 @@
 from ui.windows.main_window import _CardsDialogFactory
 
-# Headless Qt tests for the "Cartões" button of MainWindow (Requirement 7).
+# Headless Qt tests for the "Cartões" menu action of MainWindow (Requirement 7).
 # RED phase of card-management task 5.4. The only named fake is FakeCardsDialog
 # (Req 10.11); the "factory raises" case uses a local function and the factory
 # call count uses a local list.
@@ -91,23 +91,16 @@ def _window_on_period(
     return window
 
 
-def test_cards_button_is_visible_enabled_and_right_of_launch(
+def test_cards_action_is_visible_and_enabled_in_cadastros_menu(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
-    """Req 7.1: 'Cartões' sits immediately right of 'Lançar gasto'."""
+    """Req 7.1 (menu form): 'Cartões' is an enabled action of 'Cadastros'."""
     window = MainWindow(session_factory=session_factory)
     window.show()
 
-    assert window.cards_button.text() == "Cartões"
-    assert window.cards_button.isVisible()
-    assert window.cards_button.isEnabled()
-    launch_geo = window.launch_button.geometry()
-    cards_geo = window.cards_button.geometry()
-    assert cards_geo.left() >= launch_geo.right()
-    assert abs(cards_geo.top() - launch_geo.top()) <= 1
-    siblings = window.cards_button.parentWidget().layout()
-    launch_index = siblings.indexOf(window.launch_button)
-    assert siblings.indexOf(window.cards_button) == launch_index + 1
+    assert window.cards_action.text() == "Cartões"
+    assert window.cards_action.isVisible()
+    assert window.cards_action.isEnabled()
 
 
 @pytest.mark.parametrize(
@@ -127,7 +120,7 @@ def test_click_calls_factory_and_exec_once_and_reloads_once(
     )
     reloads = _spy_reload(monkeypatch, window)
 
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert len(calls) == 1
     assert dialog.exec_calls == 1
@@ -150,7 +143,7 @@ def test_reload_shows_expense_created_while_dialog_was_open(
     window = _window_on_period(session_factory, seeding_factory)
     assert window.table.rowCount() == 0
 
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert _table_texts(window)[0][0] == "Criado no diálogo"
     assert window.table.rowCount() == 1
@@ -170,13 +163,13 @@ def test_factory_exception_keeps_window_usable_and_table_unchanged(
     reloads = _spy_reload(monkeypatch, window)
     before = _table_texts(window)
 
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert reloads == []
     assert _table_texts(window) == before
     assert window.statusBar().currentMessage() == _FAILURE_MESSAGE
-    assert window.cards_button.isEnabled()
-    assert window.launch_button.isEnabled()
+    assert window.cards_action.isEnabled()
+    assert window.launch_action.isEnabled()
 
 
 def test_exec_exception_keeps_window_usable_and_table_unchanged(
@@ -191,13 +184,13 @@ def test_exec_exception_keeps_window_usable_and_table_unchanged(
     reloads = _spy_reload(monkeypatch, window)
     before = _table_texts(window)
 
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert dialog.exec_calls == 1
     assert reloads == []
     assert _table_texts(window) == before
     assert window.statusBar().currentMessage() == _FAILURE_MESSAGE
-    assert window.cards_button.isEnabled()
+    assert window.cards_action.isEnabled()
 
 
 def test_default_factory_builds_real_cards_dialog_with_window_parent(
@@ -214,12 +207,12 @@ def test_default_factory_builds_real_cards_dialog_with_window_parent(
             modal.reject()
 
     QTimer.singleShot(0, close_active_modal)
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert seen == [(CardsDialog, window)]
 
 
-def test_cards_button_does_not_call_expense_dialog_factory(
+def test_cards_action_does_not_call_expense_dialog_factory(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
     """Req 7.7: 'Cartões' leaves dialog_factory untouched."""
@@ -235,12 +228,12 @@ def test_cards_button_does_not_call_expense_dialog_factory(
         dialog_factory=expense_factory,
     )
 
-    window.cards_button.click()
+    window.cards_action.trigger()
 
     assert expense_calls == []
 
 
-def test_launch_button_does_not_call_cards_dialog_factory(
+def test_launch_action_does_not_call_cards_dialog_factory(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
     """Req 7.7: 'Lançar gasto' leaves cards_dialog_factory untouched."""
@@ -252,7 +245,7 @@ def test_launch_button_does_not_call_cards_dialog_factory(
         dialog_factory=lambda: expense_dialog,
     )
 
-    window.launch_button.click()
+    window.launch_action.trigger()
 
     assert expense_dialog.exec_calls == 1
     assert cards_calls == []

@@ -45,7 +45,7 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     window = MainWindow(session_factory=_build_session_factory())
-    window.show()
+    window.showMaximized()  # fills the usable screen area; not fullscreen
     return app.exec()
 
 

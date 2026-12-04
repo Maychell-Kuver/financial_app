@@ -1,8 +1,8 @@
-"""Headless Qt tests for the "Pessoas" button of MainWindow (person-registration
+"""Headless Qt tests for the "Pessoas" menu action of MainWindow (person-registration
 task 1.6, RED phase; Req 6.1, 6.2, 6.12, 6.13).
 
 Contract assumed: ``MainWindow(people_dialog_factory=...)``, attribute
-``people_button``, factory protocol ``_PeopleDialogFactory`` and failure event
+``people_action``, factory protocol ``_PeopleDialogFactory`` and failure event
 ``people_dialog_failed``. The only named fake is FakePeopleDialog; the
 "factory raises" case uses a local function.
 """
@@ -51,12 +51,6 @@ def _counting_factory(
     return factory
 
 
-def _button_order(window: MainWindow) -> list[str]:
-    layout = window.launch_button.parentWidget().layout()
-    items = (layout.itemAt(i).widget() for i in range(layout.count()))
-    return [w.text() for w in items if w is not None and hasattr(w, "text")]
-
-
 def _table_texts(window: MainWindow) -> list[list[str]]:
     return [
         [window.table.item(r, c).text() for c in range(window.table.columnCount())]
@@ -76,32 +70,16 @@ def _window_on_period(
     return window
 
 
-def test_people_button_is_immediately_after_cards(
+def test_people_action_is_visible_and_enabled(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
-    """Req 6.1: 'Pessoas' right after 'Cartões', nothing in between."""
+    """Req 6.1 (menu form): 'Pessoas' is an enabled, visible menu action."""
     window = MainWindow(session_factory=session_factory)
     window.show()
 
-    assert window.people_button.text() == "Pessoas"
-    assert window.people_button.isVisible()
-    assert window.people_button.isEnabled()
-    layout = window.cards_button.parentWidget().layout()
-    cards_index = layout.indexOf(window.cards_button)
-    assert layout.indexOf(window.people_button) == cards_index + 1
-    order = _button_order(window)
-    assert order.index("Pessoas") == order.index("Cartões") + 1
-
-
-def test_existing_cards_position_is_unchanged(
-    qt_app: object, session_factory: sessionmaker[Session]
-) -> None:
-    """Req 6.13: 'Cartões' stays immediately right of 'Lançar gasto'."""
-    window = MainWindow(session_factory=session_factory)
-    layout = window.cards_button.parentWidget().layout()
-    assert layout.indexOf(window.cards_button) == (
-        layout.indexOf(window.launch_button) + 1
-    )
+    assert window.people_action.text() == "Pessoas"
+    assert window.people_action.isVisible()
+    assert window.people_action.isEnabled()
 
 
 @pytest.mark.parametrize(
@@ -126,7 +104,7 @@ def test_click_builds_and_execs_dialog_once_then_reloads(
 
     monkeypatch.setattr(window, "_reload", spy)
 
-    window.people_button.click()
+    window.people_action.trigger()
 
     assert len(calls) == 1
     assert dialog.exec_calls == 1
@@ -145,7 +123,7 @@ def test_reload_shows_expense_created_while_dialog_was_open(
     window = _window_on_period(session_factory, seeding_factory)
     assert window.table.rowCount() == 0
 
-    window.people_button.click()
+    window.people_action.trigger()
 
     assert _table_texts(window)[0][0] == "Criado no diálogo"
 
@@ -176,12 +154,12 @@ def test_failure_logs_json_and_reports_in_status_bar(
     window.show()
 
     with caplog.at_level(logging.ERROR):
-        window.people_button.click()
+        window.people_action.trigger()
 
     assert reloads == []
     assert window.isVisible()
     assert window.statusBar().currentMessage() == _FAILURE_MESSAGE
-    assert window.people_button.isEnabled()
+    assert window.people_action.isEnabled()
     payloads = []
     for record in caplog.records:
         try:
@@ -205,12 +183,12 @@ def test_default_factory_builds_real_people_dialog_with_window_parent(
             modal.reject()
 
     QTimer.singleShot(0, close_active_modal)
-    window.people_button.click()
+    window.people_action.trigger()
 
     assert seen == [(PeopleDialog, window)]
 
 
-def test_people_button_does_not_call_other_factories(
+def test_people_action_does_not_call_other_factories(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
     """'Pessoas' leaves the expense and cards factories untouched."""
@@ -227,6 +205,6 @@ def test_people_button_does_not_call_other_factories(
         people_dialog_factory=_counting_factory([], FakePeopleDialog()),
     )
 
-    window.people_button.click()
+    window.people_action.trigger()
 
     assert other_calls == []

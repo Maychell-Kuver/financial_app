@@ -1,14 +1,14 @@
 """MainWindow — the master-detail shell listing a period's installments.
 
-The window stacks a ``MonthSelector`` on top, a ``QTableWidget`` of the period's
-installments in the middle, and a bottom bar carrying the "Lançar gasto" button. It
-takes an injected ``session_factory`` (defaulting to the real one from
+The window has a menu bar (``Gastos`` > "Lançar gasto"; ``Cadastros`` > "Cartões",
+"Pessoas"), a ``MonthSelector`` on top and a ``QTableWidget`` of the period's
+installments below. It takes an injected ``session_factory`` (defaulting to the real one from
 ``db.session``) so tests can bind it to a migrated engine. The window is a thin
 view: it reads rows from ``InstallmentListViewModel`` and reloads whenever the
 selector announces a new period — no business logic lives here.
 
-Serves Requirement 9.1 (selector + table + action bar), 9.2 (reload on period
-change), 9.5 (defaults to the current period) and 10.1 (pt-BR button label).
+Serves Requirement 9.1 (selector + table + action menu), 9.2 (reload on period
+change), 9.5 (defaults to the current period) and 10.1 (pt-BR action label).
 """
 
 import json
@@ -27,11 +27,10 @@ from ui.windows.cards_dialog import CardsDialog
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.people_dialog import PeopleDialog
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDialog,
-    QHBoxLayout,
     QMainWindow,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -140,7 +139,7 @@ def _row_values(row: InstallmentRow) -> tuple[str, ...]:
 
 
 class MainWindow(QMainWindow):
-    """The application's main window: period selector, table and action bar.
+    """The application's main window: menu bar, period selector and table.
 
     Reads the current period's installments through ``InstallmentListViewModel`` and
     repopulates the table on every ``period_changed``. The ``session_factory``
@@ -159,7 +158,7 @@ class MainWindow(QMainWindow):
         ``dialog_factory`` is injected so tests drive the launch flow without
         opening a real modal; it defaults to building a real ``ExpenseDialog``
         parented to this window. ``cards_dialog_factory`` does the same for the
-        "Cartões" button, defaulting to a real ``CardsDialog``;
+        "Cartões" action, defaulting to a real ``CardsDialog``;
         ``people_dialog_factory`` does the same for "Pessoas" (``PeopleDialog``).
         """
         super().__init__()
@@ -173,14 +172,15 @@ class MainWindow(QMainWindow):
         )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
-        self.launch_button = QPushButton("Lançar gasto", self)
-        self.cards_button = QPushButton("Cartões", self)
-        self.people_button = QPushButton("Pessoas", self)
+        self.launch_action = QAction("Lançar gasto", self)
+        self.cards_action = QAction("Cartões", self)
+        self.people_action = QAction("Pessoas", self)
         self._build_layout()
+        self._build_menu_bar()
         self.selector.period_changed.connect(self._reload)
-        self.launch_button.clicked.connect(self._open_expense_dialog)
-        self.cards_button.clicked.connect(self._open_cards_dialog)
-        self.people_button.clicked.connect(self._open_people_dialog)
+        self.launch_action.triggered.connect(self._open_expense_dialog)
+        self.cards_action.triggered.connect(self._open_cards_dialog)
+        self.people_action.triggered.connect(self._open_people_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     def _default_dialog_factory(self) -> _Dialog:
@@ -260,21 +260,17 @@ class MainWindow(QMainWindow):
             _PEOPLE_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
         )
 
-    def _build_button_bar(self) -> QWidget:
-        """Build the action bar: "Lançar gasto", "Cartões" and "Pessoas" in order.
+    def _build_menu_bar(self) -> None:
+        """Fill the menu bar: ``Gastos`` > launch; ``Cadastros`` > cards, people.
 
-        Returns a container widget (not a bare layout) so the buttons have a
-        parent widget whose ``layout()`` is the horizontal bar.
+        Actions carry no shortcut on purpose (user decision); the menu order is
+        the order the old bottom buttons had.
         """
-        container = QWidget(self)
-        bar = QHBoxLayout(container)
-        bar.setContentsMargins(0, 0, 0, 0)
-        bar.addWidget(self.launch_button)
-        bar.addWidget(self.cards_button)
-        bar.addWidget(self.people_button)
-        bar.addStretch()
-        return container
-
+        bar = self.menuBar()
+        bar.addMenu("Gastos").addAction(self.launch_action)
+        registers = bar.addMenu("Cadastros")
+        registers.addAction(self.cards_action)
+        registers.addAction(self.people_action)
     def _build_table(self) -> QTableWidget:
         """Create the installments table with its pt-BR column headers."""
         table = QTableWidget(0, len(_COLUMN_HEADERS), self)
@@ -282,12 +278,11 @@ class MainWindow(QMainWindow):
         return table
 
     def _build_layout(self) -> None:
-        """Stack the selector, table and action bar vertically."""
+        """Stack the selector and the table vertically."""
         central = QWidget(self)
         layout = QVBoxLayout(central)
         layout.addWidget(self.selector)
         layout.addWidget(self.table)
-        layout.addWidget(self._build_button_bar())
         self.setCentralWidget(central)
 
     def _reload(self, year: int, month: int) -> None:
