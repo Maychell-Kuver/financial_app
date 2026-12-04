@@ -1,6 +1,19 @@
 [tool.uv.workspace]
 members = ["packages/core", "packages/db", "packages/ui", "apps/desktop"]
 
+# Test tooling lives in a root dependency group (not per-package optional extras)
+# so a plain `uv sync` keeps pytest/hypothesis installed.
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "hypothesis>=6.100",
+    "pytest-xdist>=3.8.0",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["packages/core/src", "packages/db/src", "packages/ui/src", "apps/desktop/src"]
+# Parallel by default (~130s serial -> ~15s on 6 cores, see docs/test-performance.md).
+# loadfile keeps each module on one worker so module-scoped DB templates build once.
+# Use `-n 0` to debug serially (e.g. with pdb).
+addopts = "-n auto --dist loadfile"

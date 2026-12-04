@@ -16,6 +16,7 @@ Example:
 """
 
 from datetime import date
+from decimal import Decimal, localcontext
 
 _REAIS_FORMAT_HINT = "1.234,56"
 _DATE_FORMAT_HINT = "DD/MM/YYYY"
@@ -32,6 +33,30 @@ def centavos_to_reais_str(centavos: int) -> str:
     grouped = f"{reais:,}".replace(",", ".")
     sign = "-" if negative else ""
     return f"R$ {sign}{grouped},{cents:02d}"
+
+
+def exact_centavos_to_reais_str(centavos: Decimal) -> str:
+    """Render Decimal centavos as pt-BR reais without rounding (2 to 8 places).
+
+    Keeps every significant fractional digit but never fewer than two, e.g.
+    ``Decimal("12345.6")`` → "R$ 123,456" and ``Decimal("10000")`` →
+    "R$ 100,00". Raises ``ValueError`` naming the value when it is not a
+    finite ``Decimal``.
+    """
+    if not isinstance(centavos, Decimal) or not centavos.is_finite():
+        raise ValueError(
+            f"Valor em centavos inválido: {centavos}. "
+            "Esperado: Decimal finito."
+        )
+    # Local precision wide enough that scaleb never rounds the digits.
+    with localcontext() as ctx:
+        ctx.prec = len(centavos.as_tuple().digits) + 8
+        plain = format(abs(centavos).scaleb(-2), "f")
+    whole, _, fraction = plain.partition(".")
+    fraction = fraction.rstrip("0").ljust(2, "0")
+    grouped = f"{int(whole):,}".replace(",", ".")
+    sign = "-" if centavos < 0 else ""
+    return f"R$ {sign}{grouped},{fraction}"
 
 
 def reais_str_to_centavos(text: str) -> int:

@@ -434,7 +434,7 @@ Tasks 16 to 31 cover two new defects (A: preview not refreshed when dates change
   - Run `uv sync` and confirm `uv.lock` records the new versions; keep `uv.lock` in the same commit as the bump
   - _Requirements: 3.7_
 
-- [-] 30. Final checkpoint - Ensure all tests pass
+- [x] 30. Final checkpoint - Ensure all tests pass
   - Run the full `uv run pytest`
   - **Property 5: Expected Behavior**, **Property 6: Expected Behavior**, **Property 7: Expected Behavior** and **Property 2: Preservation** - confirm tests from tasks 17 to 21 pass with no regressions
   - Compare against the task 16 count: no test deleted, commented out or weakened; check `git diff` on `tests/` so that only the expected values listed in 19.2, 21.1, 21.2, 21.3 and 21.5 changed

@@ -1,0 +1,47 @@
+"""Version checks for the person-registration release.
+
+Validates: Requirements 8.1
+"""
+
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# Expected versions after the person-registration release (spec task 12.1),
+# plus a PATCH bump for moving the per-package `dev` extras to the root
+# `[dependency-groups]` (test tooling only, no behavior change), and another
+# PATCH bump for the test-suite speed-up (shared template DB fixtures, dev/ci
+# Hypothesis budgets, pytest-xdist; test tooling only, no behavior change).
+EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
+    "packages/core/pyproject.toml": "0.4.2",
+    "packages/db/pyproject.toml": "0.7.2",
+    "packages/ui/pyproject.toml": "0.9.3",
+    "apps/desktop/pyproject.toml": "0.4.2",
+}
+
+DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
+DESKTOP_EXPECTED_VERSION = "0.4.2"
+
+
+def _read_pyproject_version(relative_path: str) -> str:
+    """Return the ``[project].version`` declared in a pyproject.toml."""
+    with (REPO_ROOT / relative_path).open("rb") as handle:
+        return tomllib.load(handle)["project"]["version"]
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "expected"), sorted(EXPECTED_PYPROJECT_VERSIONS.items())
+)
+def test_pyproject_version(relative_path: str, expected: str) -> None:
+    assert _read_pyproject_version(relative_path) == expected
+
+
+def test_desktop_dunder_version() -> None:
+    source = (REPO_ROOT / DESKTOP_INIT).read_text(encoding="utf-8")
+    match = re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE)
+    assert match is not None, f"__version__ not found in {DESKTOP_INIT}"
+    assert match.group(1) == DESKTOP_EXPECTED_VERSION

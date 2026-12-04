@@ -35,6 +35,8 @@ def _load_references(session_factory: sessionmaker[Session]) -> DialogReferences
         references = ReferenceDataViewModel(session)
         return DialogReferences(
             people=references.people(),
+            owners=references.owners(),
+            debtors=references.debtors(),
             categories=references.categories(),
             payment_methods=references.payment_methods(),
             cards=references.cards(),

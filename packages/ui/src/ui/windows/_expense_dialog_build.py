@@ -7,7 +7,7 @@ and its tests read. No business rules live here — only widget wiring and the
 boundary conversions provided by ``ui.formatting``.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Literal
 
@@ -44,12 +44,20 @@ _VALUE_TYPES: tuple[tuple[str, str], ...] = (
 
 @dataclass(frozen=True)
 class DialogReferences:
-    """The dropdown reference lists the dialog was built from."""
+    """The dropdown reference lists the dialog was built from.
+
+    ``owners`` (active members) and ``debtors`` (active debtors) feed the person
+    and debtor combos (person-registration Req 7.1-7.3); ``people`` is kept for
+    compatibility. They default to empty so callers that only need ``people``
+    keep working.
+    """
 
     people: list[PersonRef]
     categories: list[CategoryRef]
     payment_methods: list[PaymentMethodRef]
     cards: list[CardRef]
+    owners: list[PersonRef] = field(default_factory=list)
+    debtors: list[PersonRef] = field(default_factory=list)
 
 
 def _fill_ref_combo(combo: QComboBox, items: list[tuple[str, int]]) -> None:
@@ -59,9 +67,9 @@ def _fill_ref_combo(combo: QComboBox, items: list[tuple[str, int]]) -> None:
 
 
 def _build_person_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
-    """Create the person combo keyed by person id."""
+    """Create the owner combo (active members only) keyed by person id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.people])
+    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.owners])
     return combo
 
 
@@ -80,9 +88,9 @@ def _build_payment_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QCo
 
 
 def _build_debtor_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
-    """Create the debtor combo keyed by person id (shares the people list)."""
+    """Create the debtor combo (active debtors only) keyed by person id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.people])
+    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.debtors])
     return combo
 
 

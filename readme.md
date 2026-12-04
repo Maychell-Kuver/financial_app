@@ -161,9 +161,18 @@ Criar, editar e excluir cartões atualiza o combo sem reiniciar o programa.
 ```sh
 uv sync                            # instalar dependências
 uv run financas                    # rodar o app
-uv run pytest                      # testes
+uv run pytest                      # testes (paralelo, perfil Hypothesis "dev")
 uv run pyinstaller financas.spec   # gerar build
 ```
+
+Testes:
+
+- `uv run pytest` roda em paralelo (`pytest-xdist`, `-n auto --dist loadfile` no `pyproject.toml`).
+  Para depurar em série (ex.: com `pdb`): `uv run pytest -n 0 tests/caminho/test_x.py`.
+- Property tests que usam SQLite ou Qt limitam os exemplos a 20 no perfil `dev` (padrão).
+  Para a cobertura completa (100 exemplos), use o perfil `ci`:
+  `$env:HYPOTHESIS_PROFILE="ci"; uv run pytest` (PowerShell) ou `HYPOTHESIS_PROFILE=ci uv run pytest`.
+- Detalhes e medições em `docs/test-performance.md`.
 
 ## Distribuição e dados
 

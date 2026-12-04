@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
+from core.domain import PersonType
+
 
 @dataclass(frozen=True)
 class PersonRef:
@@ -257,3 +259,72 @@ class CardOperationResult:
         if self.message is not None:
             texts.append(self.message)
         return texts
+
+
+@dataclass(frozen=True)
+class PersonRow:
+    """A person as listed in the people dialog (read side).
+
+    Example:
+        >>> PersonRow(1, "Ana", "Membro", "Ativa", "R$ 0,00", True).type_label
+        'Membro'
+    """
+
+    id: int
+    name: str
+    type_label: str  # "Membro" | "Devedor"
+    status_label: str  # "Ativa" | "Inativa"
+    net_salary_text: str  # via exact_centavos_to_reais_str
+    active: bool
+
+
+@dataclass(frozen=True)
+class PersonFormValues:
+    """Raw values typed in the person form; money and percent arrive as str.
+
+    Example:
+        >>> PersonFormValues("Ana", PersonType.MEMBER, "1000,00", "0,00",
+        ...                  False, False, "0").name
+        'Ana'
+    """
+
+    name: str
+    type: PersonType
+    gross_salary_text: str
+    salary_deductions_text: str
+    is_tither: bool
+    is_offerer: bool
+    offering_percent_text: str
+
+
+@dataclass(frozen=True)
+class PersonFieldError:
+    """A validation failure attached to one person form field.
+
+    ``message`` is pt-BR: "recebido '<valor>'; esperado <formato>".
+
+    Example:
+        >>> PersonFieldError("name", "Nome vazio").field
+        'name'
+    """
+
+    field: str
+    message: str
+
+
+@dataclass(frozen=True)
+class PersonOperationResult:
+    """Outcome of create/update/deactivate/reactivate.
+
+    ok=True  -> person_id set, errors empty.
+    ok=False -> errors (validation) and/or message (other failures).
+
+    Example:
+        >>> PersonOperationResult(ok=False, message="Falha").errors
+        ()
+    """
+
+    ok: bool
+    person_id: int | None = None
+    errors: tuple[PersonFieldError, ...] = ()
+    message: str | None = None

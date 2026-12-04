@@ -25,6 +25,7 @@ from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.expense_dialog import ExpenseDialog
+from ui.windows.people_dialog import PeopleDialog
 
 from PySide6.QtWidgets import (
     QDialog,
@@ -69,9 +70,20 @@ class _CardsDialogFactory(Protocol):
     def __call__(self) -> _Dialog: ...
 
 
+class _PeopleDialogFactory(Protocol):
+    """A zero-argument factory building the people dialog on demand.
+
+    The real factory returns a ``PeopleDialog`` parented to the window; tests
+    inject a factory returning a stub so no real modal opens under offscreen.
+    """
+
+    def __call__(self) -> _Dialog: ...
+
+
 logger = logging.getLogger(__name__)
 
 _CARDS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de cartões."
+_PEOPLE_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de pessoas."
 _CARDS_FAILURE_TIMEOUT_MS = 5000
 
 _COLUMN_HEADERS = (
@@ -100,7 +112,11 @@ def _build_ref_lookup(session: Session) -> RefLookup:
     references = ReferenceDataViewModel(session)
     payment_methods = {ref.id: ref.name for ref in references.payment_methods()}
     categories = {ref.id: ref.name for ref in references.categories()}
-    return RefLookup(payment_methods=payment_methods, categories=categories)
+    return RefLookup(
+        payment_methods=payment_methods,
+        categories=categories,
+        people=references.all_people_lookup(),
+    )
 
 
 def _row_values(row: InstallmentRow) -> tuple[str, ...]:
@@ -129,13 +145,15 @@ class MainWindow(QMainWindow):
         session_factory: sessionmaker[Session] | None = None,
         dialog_factory: _DialogFactory | None = None,
         cards_dialog_factory: _CardsDialogFactory | None = None,
+        people_dialog_factory: _PeopleDialogFactory | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
         ``dialog_factory`` is injected so tests drive the launch flow without
         opening a real modal; it defaults to building a real ``ExpenseDialog``
         parented to this window. ``cards_dialog_factory`` does the same for the
-        "Cartões" button, defaulting to a real ``CardsDialog``.
+        "Cartões" button, defaulting to a real ``CardsDialog``;
+        ``people_dialog_factory`` does the same for "Pessoas" (``PeopleDialog``).
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
@@ -143,14 +161,19 @@ class MainWindow(QMainWindow):
         self._cards_dialog_factory = (
             cards_dialog_factory or self._default_cards_dialog_factory
         )
+        self._people_dialog_factory = (
+            people_dialog_factory or self._default_people_dialog_factory
+        )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
         self.launch_button = QPushButton("Lançar gasto", self)
         self.cards_button = QPushButton("Cartões", self)
+        self.people_button = QPushButton("Pessoas", self)
         self._build_layout()
         self.selector.period_changed.connect(self._reload)
         self.launch_button.clicked.connect(self._open_expense_dialog)
         self.cards_button.clicked.connect(self._open_cards_dialog)
+        self.people_button.clicked.connect(self._open_people_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     def _default_dialog_factory(self) -> _Dialog:
@@ -200,8 +223,38 @@ class MainWindow(QMainWindow):
             _CARDS_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
         )
 
+    def _default_people_dialog_factory(self) -> _Dialog:
+        """Build the real people dialog parented to this window."""
+        return PeopleDialog(self._session_factory, parent=self)
+
+    def _open_people_dialog(self) -> None:
+        """Open the people dialog; reload the selected period once it closes.
+
+        People may have changed regardless of how the dialog was dismissed, so
+        any normal close reloads. If building or running the dialog raises, the
+        failure is reported and no reload happens (Requirement 6.12).
+        """
+        try:
+            self._people_dialog_factory().exec()
+        except Exception as exc:
+            self._report_people_dialog_failure(exc)
+            return
+        self._reload(self.selector.selected_year(), self.selector.selected_month())
+
+    def _report_people_dialog_failure(self, exc: Exception) -> None:
+        """Log the failure as JSON and tell the user in the status bar.
+
+        Example: ``{"event": "people_dialog_failed", "error": "RuntimeError"}``.
+        """
+        logger.error(
+            json.dumps({"event": "people_dialog_failed", "error": type(exc).__name__})
+        )
+        self.statusBar().showMessage(
+            _PEOPLE_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
+        )
+
     def _build_button_bar(self) -> QWidget:
-        """Build the action bar: "Lançar gasto" with "Cartões" right next to it.
+        """Build the action bar: "Lançar gasto", "Cartões" and "Pessoas" in order.
 
         Returns a container widget (not a bare layout) so the buttons have a
         parent widget whose ``layout()`` is the horizontal bar.
@@ -211,6 +264,7 @@ class MainWindow(QMainWindow):
         bar.setContentsMargins(0, 0, 0, 0)
         bar.addWidget(self.launch_button)
         bar.addWidget(self.cards_button)
+        bar.addWidget(self.people_button)
         bar.addStretch()
         return container
 

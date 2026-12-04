@@ -13,8 +13,10 @@ starts with ``reset_card_tables`` (setup, not an assertion).
 from sqlalchemy.orm import Session, sessionmaker
 
 import pytest
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import HealthCheck, assume, given
 from hypothesis import strategies as st
+
+from tests.pbt import pbt_settings
 
 from core.domain import Card
 from db.repositories import (
@@ -34,8 +36,8 @@ from ui.viewmodels.references import ReferenceDataViewModel
 
 SessionFactory = sessionmaker[Session]
 
-PROPERTY_SETTINGS = settings(
-    max_examples=100,
+PROPERTY_SETTINGS = pbt_settings(
+    100,
     deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )

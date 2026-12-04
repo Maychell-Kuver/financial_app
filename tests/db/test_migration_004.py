@@ -14,6 +14,7 @@ unusable rows, fresh-upgrade no-op, and a no-op downgrade.
 """
 
 import logging
+import shutil
 import sqlite3
 import tempfile
 from dataclasses import dataclass
@@ -397,17 +398,33 @@ def _seed_generated(db: SeededDb, specs: list[tuple[int, int, date, int]]) -> No
         )
 
 
+@pytest.fixture(scope="module")
+def template_003(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Seeded revision-003 database file, copied per Hypothesis example (speed)."""
+    return _build_db(tmp_path_factory.mktemp("tpl004")).path
+
+
+def _copy_db(template: Path, directory: Path) -> SeededDb:
+    """Return a SeededDb over a private copy of `template` inside `directory`."""
+    path = directory / template.name
+    shutil.copyfile(template, path)
+    return SeededDb(path=path, config=build_alembic_config(f"sqlite:///{path}"))
+
+
 @settings(max_examples=15, deadline=None)
 @given(specs=credit_expenses())
 def test_property_004_twice_equals_once_and_ids_unchanged(
+    template_003: Path,
     specs: list[tuple[int, int, date, int]],
 ) -> None:
     # A fresh temp dir per example keeps examples independent (no fixture reuse).
+    # The seeded 003 schema is copied from a module template instead of being
+    # re-migrated per example (speed); each example still owns its own file.
     # ignore_cleanup_errors: on Windows the SQLite file may still be held by an
     # undisposed Alembic engine, which would mask the real failure with a
     # PermissionError during cleanup.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
-        db = _build_db(Path(directory))
+        db = _copy_db(template_003, Path(directory))
         _seed_generated(db, specs)
         ids_before = [row[0] for row in db.installments()]
         db.upgrade_to_004()

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "desktop"
-version = "0.3.2"
+version = "0.4.2"
 requires-python = ">=3.13"
 dependencies = [
     "core",
@@ -23,8 +23,3 @@ packages = ["src/desktop"]
 core = { workspace = true }
 db = { workspace = true }
 ui = { workspace = true }
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-]

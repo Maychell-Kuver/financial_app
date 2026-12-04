@@ -7,7 +7,7 @@ place avoids spreading isoformat()/fromisoformat() calls across repositories.
 
 from datetime import date
 
-from core.domain import Card, Expense, Installment, Payment
+from core.domain import Card, Expense, Installment, Payment, Person, PersonType
 
 from db import models
 
@@ -63,6 +63,39 @@ def model_to_card(model: models.Card) -> Card:
         bank=model.bank,
         closing_day=model.closing_day,
         due_day=model.due_day,
+    )
+
+
+# --- Person ---------------------------------------------------------------
+
+
+def person_to_model(person: Person) -> models.Person:
+    """Build the ORM row; flags become 0/1 and the type its string value."""
+    return models.Person(
+        id=person.id,
+        name=person.name,
+        type=PersonType(person.type).value,
+        gross_salary=person.gross_salary,
+        salary_deductions=person.salary_deductions,
+        is_tither=int(person.is_tither),
+        is_offerer=int(person.is_offerer),
+        offering_percent=person.offering_percent,
+        active=int(person.active),
+    )
+
+
+def model_to_person(model: models.Person) -> Person:
+    """Build the domain Person; 0/1 columns become real bools."""
+    return Person(
+        id=model.id,
+        name=model.name,
+        type=PersonType(model.type),
+        gross_salary=model.gross_salary,
+        salary_deductions=model.salary_deductions,
+        is_tither=bool(model.is_tither),
+        is_offerer=bool(model.is_offerer),
+        offering_percent=model.offering_percent,
+        active=bool(model.active),
     )
 
 

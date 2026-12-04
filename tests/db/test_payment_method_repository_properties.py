@@ -8,8 +8,10 @@ state.
 from db.repositories import InvalidRecordValueError
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, given
 from hypothesis import strategies as st
+
+from tests.pbt import pbt_settings
 from sqlalchemy.orm import Session
 
 from db.models import PaymentMethod as PaymentMethodModel
@@ -33,8 +35,8 @@ _valid_names = st.text(alphabet=_VISIBLE, min_size=1, max_size=100).filter(
     lambda name: name not in (OTHER_NAME, ORIGINAL_NAME)
 )
 
-_SETTINGS = settings(
-    max_examples=100,
+_SETTINGS = pbt_settings(
+    100,
     deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )

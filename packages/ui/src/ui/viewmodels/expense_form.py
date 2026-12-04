@@ -33,6 +33,7 @@ from ui.dto import (
 )
 from ui.formatting import centavos_to_reais_str, date_to_br
 from ui.unit_of_work import unit_of_work
+from ui.viewmodels.expense_people_check import check_people
 
 
 def split_centavos(total_amount: int, total_installments: int) -> list[int]:
@@ -446,7 +447,19 @@ class ExpenseFormViewModel:
                 "save requires a session_factory; build ExpenseFormViewModel"
                 " with the factory injected by the desktop/db layer."
             )
+        people_errors = self._people_errors(draft)
+        if people_errors:
+            return SaveResult(ok=False, errors=people_errors)
         return self._persist(draft)
+
+    def _people_errors(self, draft: ExpenseDraft) -> list[str]:
+        """Check owner/debtor against fresh DB state (Req 7.5, 7.7); no write."""
+        assert self._session_factory is not None  # guarded by save()
+        try:
+            with unit_of_work(self._session_factory) as session:
+                return check_people(session, draft)
+        except SQLAlchemyError as error:
+            return [_persistence_error_message(error)]
 
     def _persist(self, draft: ExpenseDraft) -> SaveResult:
         """Dispatch persistence, converting a DB failure into a SaveResult.

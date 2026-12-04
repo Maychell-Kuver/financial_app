@@ -1,13 +1,21 @@
-"""PersonRepository — persistence for the person table.
+"""PersonRepository - persistence for the person table.
 
-People have no domain dataclass in core, so this repository speaks in
-primitives: add returns the generated id, get returns the name.
+Legacy methods (add/get/list_all/list_with_ids) speak in primitives and stay
+unchanged (Req 1.10); the *_person methods speak in core.domain.Person.
 """
 
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from db.models import Person
+from core.domain import Person as DomainPerson
+from core.domain import PersonType
 
+from db.models import Person
+from db.repositories._mappers import model_to_person, person_to_model
+from db.repositories.errors import InvalidRecordValueError, RecordNotFoundError
+
+_TYPE_EXPECTED: str = "one of " + ", ".join(repr(t.value) for t in PersonType)
 
 class PersonRepository:
     """CRUD for people. The Session is injected; commit is the caller's job."""
@@ -48,3 +56,93 @@ class PersonRepository:
             [(1, 'Sueli')]
         """
         return [(p.id, p.name) for p in self._session.query(Person).all()]
+
+    def add_person(self, person: DomainPerson) -> int:
+        """Insert a full Person and return its generated id.
+
+        Raises:
+            InvalidRecordValueError: the type violates the ck_person_type CHECK.
+        """
+        model = person_to_model(person)
+        self._session.add(model)
+        self._flush_translating_check(person.type)
+        return model.id
+
+    def update_person(self, person: DomainPerson) -> None:
+        """Overwrite every editable field of an existing person.
+
+        Raises:
+            RecordNotFoundError: person.id is None or does not exist.
+            InvalidRecordValueError: the type violates the CHECK.
+        """
+        model = self._require_model(person.id)
+        values = person_to_model(person)
+        for field in _EDITABLE_FIELDS:
+            setattr(model, field, getattr(values, field))
+        self._flush_translating_check(person.type)
+
+    def get_person(self, person_id: int) -> DomainPerson | None:
+        """Return the full Person, or None if the id does not exist."""
+        model = self._session.get(Person, person_id)
+        return model_to_person(model) if model is not None else None
+
+    def list_people(self) -> list[DomainPerson]:
+        """Return every person (active or not), ordered by name."""
+        models = self._session.query(Person).order_by(Person.name, Person.id).all()
+        return [model_to_person(m) for m in models]
+
+    def list_active_by_type(self, type: PersonType) -> list[DomainPerson]:
+        """Return active people of one type, ordered by name."""
+        models = (
+            self._session.query(Person)
+            .filter(Person.type == PersonType(type).value, Person.active == 1)
+            .order_by(Person.name, Person.id)
+            .all()
+        )
+        return [model_to_person(m) for m in models]
+
+    def set_active(self, person_id: int, active: bool) -> None:
+        """Toggle only the active flag.
+
+        Raises:
+            RecordNotFoundError: no person has this id.
+        """
+        self._require_model(person_id).active = int(active)
+        self._session.flush()
+
+    def name_exists(self, name: str, exclude_id: int | None = None) -> bool:
+        """Case-insensitive name check, optionally ignoring one person id."""
+        query = self._session.query(Person.id).filter(
+            func.lower(Person.name) == name.lower()
+        )
+        if exclude_id is not None:
+            query = query.filter(Person.id != exclude_id)
+        return query.first() is not None
+
+    def _require_model(self, person_id: int | None) -> Person:
+        """Fetch the ORM row or raise RecordNotFoundError (None id included)."""
+        model = self._session.get(Person, person_id) if person_id is not None else None
+        if model is None:
+            raise RecordNotFoundError("person", person_id)
+        return model
+
+    def _flush_translating_check(self, type_value: object) -> None:
+        """Flush, turning a CHECK violation into InvalidRecordValueError."""
+        try:
+            self._session.flush()
+        except IntegrityError as exc:
+            if "CHECK" not in str(exc.orig).upper():
+                raise
+            raise InvalidRecordValueError("type", type_value, _TYPE_EXPECTED) from exc
+
+
+_EDITABLE_FIELDS: tuple[str, ...] = (
+    "name",
+    "type",
+    "gross_salary",
+    "salary_deductions",
+    "is_tither",
+    "is_offerer",
+    "offering_percent",
+    "active",
+)

@@ -18,7 +18,7 @@ Serves Requirements 8.1–8.7. Qt-free and SQLAlchemy-import-free at the
 viewmodel level (persistence only through ``db.repositories``).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy.orm import Session
@@ -46,6 +46,9 @@ class RefLookup:
 
     payment_methods: dict[int, str]
     categories: dict[int, str]
+    # Full id->name of every person, active or not, so inactive owners/debtors
+    # still resolve (Req 7.4). Defaulted: callers may build RefLookup with two args.
+    people: dict[int, str] = field(default_factory=dict)
 
 
 def classify_installment_status(

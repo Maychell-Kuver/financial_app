@@ -7,7 +7,9 @@ to start from a clean database.
 
 from db.repositories import CARD_DAY_MIN, CARD_DAY_MAX
 
-from hypothesis import HealthCheck, given, settings, strategies as st
+from hypothesis import HealthCheck, given, strategies as st
+
+from tests.pbt import pbt_settings
 from sqlalchemy.orm import Session
 
 from core.domain import Card
@@ -32,8 +34,8 @@ _invalid_day = st.one_of(
 
 # Feature: card-management, Property 1: Round-trip do CardRepository
 # Validates: Requirements 3.5, 6.12
-@settings(
-    max_examples=100,
+@pbt_settings(
+    100,
     deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )
@@ -70,8 +72,8 @@ def test_card_repository_round_trip(
 
 # Feature: card-management, Property 4: Repositório rejeita dia fora do intervalo
 # Validates: Requirements 6.8
-@settings(
-    max_examples=100,
+@pbt_settings(
+    100,
     deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )

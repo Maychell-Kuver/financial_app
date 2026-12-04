@@ -24,6 +24,8 @@ from db.repositories import (
     PersonRepository,
 )
 
+from tests.ui.person_support import seed_person
+
 from ui.dto import ExpenseDraft
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_form import ExpenseFormViewModel
@@ -41,12 +43,13 @@ def _seed_split_prerequisites(
     with unit_of_work(session_factory) as session:
         person_repo = PersonRepository(session)
         owner_id = person_repo.add(name="Alice")
-        debtor1 = person_repo.add(name="Bob")
-        debtor2 = person_repo.add(name="Carol")
         category_id = CategoryRepository(session).add(
             name="Viagem", requires_debtor=True
         )
         payment_method_id = PaymentMethodRepository(session).add(name="Pix", type="pix")
+    # Split debtors must be active DEBTOR people (person-registration Req 7.7).
+    debtor1 = seed_person(session_factory, "Bob", type="debtor")
+    debtor2 = seed_person(session_factory, "Carol", type="debtor")
     return owner_id, category_id, payment_method_id, [debtor1, debtor2]
 
 
