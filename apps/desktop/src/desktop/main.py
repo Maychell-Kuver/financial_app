@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from db.session import create_db_engine, create_session_factory
 from desktop.bootstrap import bootstrap_database
 from desktop.logging_setup import configure_logging
+from ui.appearance import apply_base_font
 from ui.windows import MainWindow
 
 _logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ def main() -> int:
     bootstrap_database()
 
     app = QApplication(sys.argv)
+    apply_base_font(app)  # before any window, so every widget inherits it
     window = MainWindow(session_factory=_build_session_factory())
     window.showMaximized()  # fills the usable screen area; not fullscreen
     return app.exec()

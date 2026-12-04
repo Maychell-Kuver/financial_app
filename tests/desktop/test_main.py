@@ -45,6 +45,11 @@ class _StartupSpy:
         self.window = _FakeWindow()
         self.app = None
         self.injected_session_factory = None
+        self.font_applied_to: list[object] = []
+
+    def apply_base_font(self, app: object) -> None:
+        """Stand in for ui.appearance.apply_base_font (the fake app has no font)."""
+        self.font_applied_to.append(app)
 
     def configure_logging(self) -> None:
         self.calls.append("configure_logging")
@@ -76,7 +81,14 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> _StartupSpy:
     monkeypatch.setattr(main_module, "bootstrap_database", spy.bootstrap_database)
     monkeypatch.setattr(main_module, "QApplication", spy.make_app)
     monkeypatch.setattr(main_module, "MainWindow", spy.make_window)
+    monkeypatch.setattr(main_module, "apply_base_font", spy.apply_base_font)
     return spy
+
+
+def test_base_font_is_applied_to_the_application(spy: _StartupSpy) -> None:
+    main()
+
+    assert spy.font_applied_to == [spy.app]
 
 
 def test_startup_sequence_order(spy: _StartupSpy) -> None:

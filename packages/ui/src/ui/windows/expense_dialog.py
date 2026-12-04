@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.services.expense_edit import EditScope
 
+from ui.appearance import EXPENSE_DIALOG_MIN_WIDTH
 from ui.dto import CardRef, ExpenseDraft, PaymentMethodRef, SaveResult
 from ui.viewmodels.expense_edit import EditResult, EditTarget, ExpenseEditViewModel
 from ui.viewmodels.expense_form import (
@@ -105,6 +106,7 @@ class ExpenseDialog(QDialog):
         self._notify_skipped = notify_skipped or self._default_notify_skipped
         self._confirm_group = confirm_group or self._default_confirm_group
         build_form(self, self._references)
+        self.setMinimumWidth(EXPENSE_DIALOG_MIN_WIDTH)
         if installment_id is not None:
             self._enter_edit_mode(installment_id)
         self._connect_signals()

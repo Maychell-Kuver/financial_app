@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from db.session import create_db_engine, create_session_factory
 
+from ui.appearance import apply_row_stripes
 from ui.dto import InstallmentRow
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
@@ -36,6 +37,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
+    QHeaderView,
     QMainWindow,
     QStackedWidget,
     QTableWidget,
@@ -423,6 +425,12 @@ class MainWindow(QMainWindow):
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # Columns fit their text (long names / payment methods were cut off);
+        # the last one takes the leftover width so the table fills the window.
+        header = table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setStretchLastSection(True)
+        apply_row_stripes(table)  # odd rows lighter than even, easier to scan
         return table
 
     def _build_layout(self) -> None:
