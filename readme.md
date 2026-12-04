@@ -8,7 +8,7 @@ substituir uma planilha Excel com foco em simplicidade de uso leigo.
 - Lançar, editar e excluir gastos com o mínimo de esforço
 - Gerenciar parcelamentos e divisões de gastos entre pessoas (devedores)
 - Visualização mensal por cartão/forma de pagamento, categoria e devedor
-- Backup automático em Excel ao fechar o programa
+- Cópia de segurança do banco (`financas.db.bak-AAAAMMDD-HHMMSS`) antes de aplicar migrações. Backup em Excel ao fechar está planejado, mas **ainda não existe**
 
 ## Stack
 
@@ -21,7 +21,7 @@ substituir uma planilha Excel com foco em simplicidade de uso leigo.
 | ORM | SQLAlchemy 2.0 (declarativo tipado, `Mapped[...]`) |
 | Migrações | Alembic (`upgrade head` no startup) |
 | Gráficos | QtCharts (nativo do PySide6) |
-| Distribuição | PyInstaller `--onefile` (.exe) |
+| Distribuição | PyInstaller `--onedir` (zip com `financas.exe`, em GitHub Releases) |
 | Testes | pytest (TDD a partir de `tests/core/`) |
 | Log | `RotatingFileHandler` (5 MB, 3 arquivos) na pasta do `.exe` |
 
@@ -184,17 +184,55 @@ No formulário de gasto, "Recorrente" = Sim mostra a quantidade de meses (2 a 60
 
 - Formas de pagamento: Dinheiro (`cash`), Pix (`pix`), Boleto (`boleto`)
 - Categorias: Mercado, Contas fixas, Lazer, Saúde, Devem (`requires_debtor = 1`)
-- Pessoas: Sueli (confirmar: nenhuma migração faz esse seed hoje)
+- Pessoas: Sueli
 - Cartões: cadastrados pelo usuário via UI
 
-## Comandos
+O seed vive em `apps/desktop/src/desktop/seed.py` e roda **uma vez**, na primeira abertura com
+banco novo (`desktop.bootstrap`), depois das migrações. Banco existente não é re-semeado.
+
+## Instalação em máquina nova (usuário final)
+
+Não precisa instalar Python, `uv` nem Git.
+
+1. Abra a página **Releases** do repositório no GitHub e baixe `financas-vX.Y.Z-win64.zip`.
+2. Extraia o zip numa pasta onde você tem permissão de escrita, como `Documentos`
+   (evite `C:\Program Files`). O programa grava o banco ao lado do `.exe`.
+3. Abra `financas\financas.exe` com dois cliques.
+4. Windows SmartScreen ou antivírus podem avisar sobre "aplicativo não reconhecido", pois o
+   `.exe` não é assinado. Em SmartScreen use "Mais informações" > "Executar assim mesmo".
+
+Na primeira abertura o programa cria o banco e os cadastros iniciais (veja "Seed inicial").
+
+**Onde ficam os dados:** `financas.db` (banco) e `financas.log` (log) ficam na mesma pasta do
+`financas.exe`. Antes de aplicar uma migração, o programa copia o banco para
+`financas.db.bak-AAAAMMDD-HHMMSS`.
+
+**Levar seus dados para outro computador:** feche o programa, copie `financas.db` do computador
+antigo e cole na pasta do `financas.exe` do novo (antes de abrir pela primeira vez, ou
+substituindo o banco vazio). Guarde uma cópia de `financas.db` em local seguro: **não existe
+backup em Excel ainda**.
+
+**Atualizar para uma versão nova:** baixe e extraia o novo zip em outra pasta, feche o programa
+antigo e copie o `financas.db` antigo para a pasta do novo `financas.exe`. As migrações rodam
+sozinhas ao abrir.
+
+## Comandos (desenvolvedor)
+
+Pré-requisito: [`uv`](https://docs.astral.sh/uv/getting-started/installation/). O `uv sync`
+baixa o Python 3.13 se necessário.
 
 ```sh
 uv sync                            # instalar dependências
-uv run financas                    # rodar o app
+uv run financas                    # rodar o app (banco na pasta atual)
 uv run pytest                      # testes (paralelo, perfil Hypothesis "dev")
-uv run pyinstaller financas.spec   # gerar build
+./scripts/build_release.ps1        # build + fumaça + dist/financas-vX.Y.Z-win64.zip
 ```
+
+Passos do `build_release.ps1`: `uv sync`, `uv run pyinstaller financas.spec --noconfirm`,
+`scripts/smoke_exe.ps1` (abre o `.exe` numa pasta limpa e confere banco, log e seed) e zip.
+Para publicar, crie uma release no GitHub com a tag `vX.Y.Z` e anexe o zip (ou use
+`gh release create vX.Y.Z dist/financas-vX.Y.Z-win64.zip --title "vX.Y.Z"`).
+O `.exe` e o zip **não** vão para o git (`build/` e `dist/` estão no `.gitignore`).
 
 Testes:
 
@@ -207,7 +245,7 @@ Testes:
 
 ## Distribuição e dados
 
-- PyInstaller `--onefile`; banco e log ficam na pasta do `.exe`
+- PyInstaller `--onedir`; banco e log ficam na pasta do `.exe` (fora de `_internal/`)
 - Caminho calculado via `Path(sys.executable).parent` → função `get_app_dir()` no bootstrap
-- Backup automático em `planilha_gastos_financialapp.xlsx` ao fechar o programa
+- Backup em Excel (`planilha_gastos_financialapp.xlsx`) ao fechar: **planejado, não implementado**
 - Manter o arquivo fora de pastas sincronizadas (OneDrive, rede) para evitar corrupção e exposição

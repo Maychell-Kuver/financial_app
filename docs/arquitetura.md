@@ -28,7 +28,7 @@
 | Banco | SQLite (valores monetários em **centavos, INTEGER**) |
 | ORM | SQLAlchemy 2.0 (estilo declarativo tipado, `Mapped[...]`) |
 | Migrações | Alembic (`upgrade head` rodado programaticamente no startup do app) |
-| Empacotamento | PyInstaller `--onefile` (.exe) |
+| Empacotamento | PyInstaller `--onedir` (pasta com `financas.exe`, distribuída em zip no GitHub Releases) |
 | Testes | pytest, TDD (partindo do `tests/core/`) |
 | Log | `RotatingFileHandler` (5 MB, 3 arquivos) na pasta do `.exe` |
 
@@ -191,6 +191,10 @@ projeção do mês seguinte.
 
 ## 7. Backup em Excel
 
+> **Status: NÃO implementado.** Esta seção é o desenho planejado; hoje o programa não gera
+> o `.xlsx`. O que existe é a cópia `financas.db.bak-AAAAMMDD-HHMMSS` feita antes de aplicar
+> migrações pendentes.
+
 - **O banco SQLite é a única fonte de verdade.** O Excel é apenas **export de backup**.
 - Export **ao fechar o programa** (determinístico). Botão "exportar agora" opcional depois.
 - Arquivo: `planilha_gastos_financialapp.xlsx`, aba `base_de_dados`.
@@ -201,13 +205,13 @@ projeção do mês seguinte.
 
 ## 8. Operação (desktop Windows)
 
-- **Caminho do .exe**: em onefile, `__file__` aponta para diretório temporário.
+- **Caminho do .exe**: no build congelado, `__file__` aponta para `_internal/` (ou temp, em onefile).
   SEMPRE usar `Path(sys.executable).parent` para localizar banco, log e Excel.
   Função única `get_app_dir()` no bootstrap — nenhum outro módulo calcula caminho.
 - Banco de dados: na **pasta do .exe** (mesma pasta do executável).
 - Log: `RotatingFileHandler` na mesma pasta.
 - Entrada: abrir com dois cliques (duplo clique no `.exe`).
-- Testar o `.exe` no Windows real **cedo** (antivírus às vezes marca onefile).
+- Testar o `.exe` no Windows real **cedo** (antivírus às vezes marca .exe do PyInstaller; o onedir reduz, mas não elimina).
 
 ## 9. UI/UX (decisões assumidas)
 

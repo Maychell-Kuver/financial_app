@@ -10,6 +10,10 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 
+# PyInstaller output (the release zip goes to GitHub Releases, not git)
+build/
+dist/
+
 # Virtual environment
 .venv/
 spec_write.md

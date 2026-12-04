@@ -1,8 +1,8 @@
 """Engine, session factory, and app-directory resolution.
 
 `get_app_dir()` is the single source of truth for where the database, log, and
-Excel backup live — next to the .exe in a PyInstaller onefile build, or the
-current working directory during development.
+(future) Excel backup live — next to financas.exe in the PyInstaller onedir
+build, or the current working directory during development.
 
 Every connection enables `PRAGMA foreign_keys = ON` so referential integrity is
 enforced (SQLite leaves it off by default).
@@ -22,8 +22,9 @@ DATABASE_FILENAME = "financas.db"
 def get_app_dir() -> Path:
     """Return the directory where runtime files live (db, log, Excel backup).
 
-    In a PyInstaller onefile build, `__file__` points to a temp extraction dir,
-    so we use `sys.executable`'s folder instead. During development
+    In a PyInstaller build, `__file__` points inside `_internal/` (or a temp
+    dir in onefile), so we use `sys.executable`'s folder instead: the folder
+    that holds financas.exe in the onedir release. During development
     (`python`/`pytest`), `sys.frozen` is unset and we fall back to the current
     working directory.
 
