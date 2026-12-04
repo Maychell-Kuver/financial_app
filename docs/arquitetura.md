@@ -189,6 +189,12 @@ HAVING saldo_aberto > 0;
 Visões essenciais: gastos do mês por cartão, quem deve, quem já pagou, parcelas restantes,
 projeção do mês seguinte.
 
+**Relatório por devedor (aba Relatórios):** tabela "Por devedor" abaixo do donut, para o mês de
+competência selecionado. Colunas: Total (soma das parcelas do mês dos gastos com `debtor_id`),
+Pago (pagamentos da parcela, limitado ao valor dela) e Em aberto (Total − Pago), mais uma linha
+de totais. Gastos sem devedor ficam de fora. Ordenado pelo maior valor em aberto
+(`ui.viewmodels.debtor_report`).
+
 ## 7. Backup em Excel
 
 > **Status: NÃO implementado.** Esta seção é o desenho planejado; hoje o programa não gera

@@ -7,12 +7,14 @@ donut shows the unused part of the family salary and of the Vale (blue
 slices). A checkbox decides whether bills with a debtor count as spent in
 that calculation; an overspend shows a warning. Without any slice it shows
 "Sem gastos no período". Reads through ``MonthReportViewModel`` in a
-short-lived session per reload.
+short-lived session per reload. Below the donut, the "Por devedor" table shows
+each debtor's total / paid / open for the month (``DebtorReportViewModel``).
 """
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import CategorySlice
+from ui.viewmodels.debtor_report import DebtorReport, DebtorReportViewModel
 from ui.viewmodels.month_report import (
     MonthReport,
     MonthReportViewModel,
@@ -20,6 +22,7 @@ from ui.viewmodels.month_report import (
 )
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import color_of_slice
+from ui.widgets.debtor_table import DebtorTable
 from ui.widgets.donut_chart import DonutChart
 from ui.widgets.month_selector import MonthSelector
 
@@ -37,6 +40,8 @@ from PySide6.QtWidgets import (
 )
 
 EMPTY_MESSAGE = "Sem gastos no período"
+DEBTOR_EMPTY_MESSAGE = "Sem devedores no período"
+DEBTOR_TITLE_TEXT = "Por devedor"
 DEBTORS_CHECK_TEXT = "Considerar o que devem no cálculo de dinheiro/vale não usado?"
 _LEGEND_HEADERS = ("Categoria", "Valor", "%")
 # (combo text, grouping, legend header of the first column); first is the default.
@@ -76,6 +81,8 @@ class ReportsPage(QWidget):
         self.chart = DonutChart(self)
         self.legend = self._build_legend()
         self.empty_label = QLabel(EMPTY_MESSAGE, self)
+        self.debtor_table = DebtorTable(self)
+        self.debtor_empty_label = QLabel(DEBTOR_EMPTY_MESSAGE, self)
         self._build_layout()
         self.selector.period_changed.connect(self._reload_period)
         self.consider_debtors_check.toggled.connect(self.reload)
@@ -127,12 +134,16 @@ class ReportsPage(QWidget):
         layout.addLayout(group_row)
         layout.addWidget(self.consider_debtors_check)
         layout.addWidget(self.warning_label)
-        layout.addLayout(body)
+        layout.addLayout(body, 3)
         layout.addWidget(self.empty_label)
+        layout.addWidget(QLabel(DEBTOR_TITLE_TEXT, self))
+        layout.addWidget(self.debtor_table, 2)
+        layout.addWidget(self.debtor_empty_label)
 
     def _reload_period(self, year: int, month: int) -> None:
         """Slot for ``period_changed``: reload for the announced period."""
         self._show(self._report_for_period(year, month))
+        self._show_debtors(self._debtor_report_for_period(year, month))
 
     def reload(self) -> None:
         """Re-read the selected period (e.g. after new expenses were saved)."""
@@ -155,6 +166,22 @@ class ReportsPage(QWidget):
             )
         finally:
             session.close()
+
+    def _debtor_report_for_period(self, year: int, month: int) -> DebtorReport:
+        """Read the per-debtor report in its own short-lived read session."""
+        session = self._session_factory()
+        try:
+            names = ReferenceDataViewModel(session).all_people_lookup()
+            return DebtorReportViewModel(session, names).report_for_period(year, month)
+        finally:
+            session.close()
+
+    def _show_debtors(self, report: DebtorReport) -> None:
+        """Fill the debtor table, or show the empty message when no debtors."""
+        has_rows = bool(report.rows)
+        self.debtor_table.show_report(report)
+        self.debtor_table.setVisible(has_rows)
+        self.debtor_empty_label.setVisible(not has_rows)
 
     def _show(self, report: MonthReport) -> None:
         """Fill chart, legend and warning, or the empty message when no data."""
