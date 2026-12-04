@@ -12,21 +12,31 @@ Serves Requirement 4.1-4.4 (dynamic fields), 5.1 (live preview), 9.3/9.4 (save
 crash).
 """
 
+from collections.abc import Callable
 from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from core.services.expense_edit import EditScope
+
 from ui.dto import CardRef, ExpenseDraft, PaymentMethodRef, SaveResult
+from ui.viewmodels.expense_edit import EditResult, EditTarget, ExpenseEditViewModel
 from ui.viewmodels.expense_form import (
     ExpenseFormViewModel,
     compute_visibility,
     render_preview_text,
 )
 from ui.viewmodels.references import ReferenceDataViewModel
+from ui.windows import edit_prompts
 from ui.windows._expense_dialog_build import (
     MAX_INSTALLMENTS,
     DialogReferences,
     build_form,
+)
+from ui.windows._expense_dialog_edit import (
+    build_edit_draft,
+    lock_plan_fields,
+    prefill_for_edit,
 )
 
 from PySide6.QtWidgets import QDialog, QWidget
@@ -64,16 +74,50 @@ class ExpenseDialog(QDialog):
         self,
         session_factory: sessionmaker[Session],
         parent: QWidget | None = None,
+        installment_id: int | None = None,
+        confirm_all: Callable[[int], bool] | None = None,
+        ask_scope: Callable[[], EditScope | None] | None = None,
+        notify_skipped: Callable[[list[int]], None] | None = None,
     ) -> None:
-        """Build the form from the loaded references and wire the signals."""
+        """Build the form from the loaded references and wire the signals.
+
+        With ``installment_id`` the dialog edits that installment's expense
+        instead of creating one. ``confirm_all``, ``ask_scope`` and
+        ``notify_skipped`` replace the edit's message boxes (tests inject them
+        so no modal opens); they default to the ``edit_prompts`` boxes.
+        """
         super().__init__(parent)
         self._session_factory = session_factory
         self._viewmodel = ExpenseFormViewModel(session_factory)
         self._references = _load_references(session_factory)
+        self._installment_id = installment_id
+        self._edit_target: EditTarget | None = None
+        self._confirm_all = confirm_all or self._default_confirm_all
+        self._ask_scope = ask_scope or self._default_ask_scope
+        self._notify_skipped = notify_skipped or self._default_notify_skipped
         build_form(self, self._references)
+        if installment_id is not None:
+            self._enter_edit_mode(installment_id)
         self._connect_signals()
         self.refresh_visibility()
         self.refresh_preview()
+        if self._edit_target is not None:
+            lock_plan_fields(self)
+
+    def _enter_edit_mode(self, installment_id: int) -> None:
+        """Load the clicked installment and prefill the form from it."""
+        self._edit_viewmodel = ExpenseEditViewModel(self._session_factory)
+        self._edit_target = self._edit_viewmodel.load(installment_id)
+        prefill_for_edit(self, self._edit_target)
+
+    def _default_confirm_all(self, total_installments: int) -> bool:
+        return edit_prompts.confirm_apply_to_all(self, total_installments)
+
+    def _default_ask_scope(self) -> EditScope | None:
+        return edit_prompts.ask_edit_scope(self)
+
+    def _default_notify_skipped(self, numbers: list[int]) -> None:
+        edit_prompts.notify_skipped(self, numbers)
 
     def _connect_signals(self) -> None:
         """Wire field changes to visibility, preview and the OK/Cancel buttons."""
@@ -170,10 +214,14 @@ class ExpenseDialog(QDialog):
             spin.setMaximum(1)
         else:
             spin.setMaximum(MAX_INSTALLMENTS)
-        spin.setEnabled(not locked)
+        # An edit never reopens the plan size, whatever the payment method.
+        spin.setEnabled(not locked and self._edit_target is None)
 
     def refresh_preview(self) -> None:
         """Rebuild the live installment preview label from the current draft."""
+        if self._edit_target is not None:
+            self.preview_label.setText("")
+            return
         draft = self._build_draft_safe()
         if draft is None:
             self.preview_label.setText("")
@@ -193,7 +241,11 @@ class ExpenseDialog(QDialog):
         ``error_label`` without touching the database. On a successful save the
         dialog accepts; on ``SaveResult(ok=False)`` the errors are shown and the
         dialog stays open so the user can fix the form (Requirement 10.4).
+        In edit mode it delegates to ``_accept_edit``.
         """
+        if self._edit_target is not None:
+            self._accept_edit(self._edit_target)
+            return
         try:
             draft = self._build_draft()
         except ValueError as error:
@@ -201,6 +253,54 @@ class ExpenseDialog(QDialog):
             return
         result = self._viewmodel.save(draft)
         self._handle_result(result)
+
+    def _accept_edit(self, target: EditTarget) -> None:
+        """Validate, ask the scope questions and save the edit of one installment.
+
+        A unique payment saves straight away. For an installment plan, changes to
+        expense fields ask a confirmation (they reach every installment) and
+        changes to amount or due date ask the scope; cancelling either keeps the
+        dialog open and writes nothing.
+        """
+        try:
+            draft = build_edit_draft(
+                self, self._references, target, self._selected_card()
+            )
+        except ValueError as error:
+            self.error_label.setText(str(error))
+            return
+        assert self._installment_id is not None
+        errors = self._edit_viewmodel.validate(self._installment_id, draft)
+        if errors:
+            self.error_label.setText("\n".join(errors))
+            return
+        scope = self._scope_for(target, draft)
+        if scope is None:
+            return
+        result = self._edit_viewmodel.save(self._installment_id, draft, scope)
+        self._handle_edit_result(result)
+
+    def _scope_for(self, target: EditTarget, draft: ExpenseDraft) -> EditScope | None:
+        """Ask what a plan edit needs; None means the user cancelled."""
+        if not target.is_plan:
+            return "only_this"
+        changes = self._edit_viewmodel.classify(target, draft)
+        total = target.expense.total_installments
+        if changes.expense_fields and not self._confirm_all(total):
+            return None
+        if changes.installment_fields:
+            return self._ask_scope()
+        return "only_this"
+
+    def _handle_edit_result(self, result: EditResult) -> None:
+        """Accept after an edit (warning about protected installments) or show errors."""
+        if not result.ok:
+            self.error_label.setText("\n".join(result.errors))
+            return
+        self.error_label.setText("")
+        if result.skipped_numbers:
+            self._notify_skipped(result.skipped_numbers)
+        self.accept()
 
     def _handle_result(self, result: SaveResult) -> None:
         """Accept on success, otherwise surface the errors in the label."""

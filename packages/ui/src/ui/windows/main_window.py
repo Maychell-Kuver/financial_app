@@ -31,8 +31,10 @@ from ui.windows.people_dialog import PeopleDialog
 from ui.windows.reports_page import ReportsPage
 from ui.windows.vouchers_dialog import VouchersDialog
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QDialog,
     QMainWindow,
     QStackedWidget,
@@ -102,6 +104,16 @@ class _VouchersDialogFactory(Protocol):
     """
 
     def __call__(self) -> _Dialog: ...
+
+
+class _EditDialogFactory(Protocol):
+    """A factory building the edit dialog for one installment id.
+
+    The real factory returns an ``ExpenseDialog`` in edit mode parented to the
+    window; tests inject a factory returning a stub.
+    """
+
+    def __call__(self, installment_id: int) -> _Dialog: ...
 
 
 logger = logging.getLogger(__name__)
@@ -182,6 +194,7 @@ class MainWindow(QMainWindow):
         people_dialog_factory: _PeopleDialogFactory | None = None,
         vouchers_dialog_factory: _VouchersDialogFactory | None = None,
         categories_dialog_factory: _CategoriesDialogFactory | None = None,
+        edit_dialog_factory: _EditDialogFactory | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
@@ -192,6 +205,8 @@ class MainWindow(QMainWindow):
         ``people_dialog_factory`` does the same for "Pessoas" (``PeopleDialog``)
         ``vouchers_dialog_factory`` for "Vales" (``VouchersDialog``) and
         ``categories_dialog_factory`` for "Categorias" (``CategoriesDialog``).
+        ``edit_dialog_factory`` builds the edit dialog opened by a double click
+        on a table row (an ``ExpenseDialog`` in edit mode by default).
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
@@ -208,6 +223,9 @@ class MainWindow(QMainWindow):
         self._categories_dialog_factory = (
             categories_dialog_factory or self._default_categories_dialog_factory
         )
+        self._edit_dialog_factory = (
+            edit_dialog_factory or self._default_edit_dialog_factory
+        )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
         self.stack = QStackedWidget(self)
@@ -223,6 +241,7 @@ class MainWindow(QMainWindow):
         self.selector.period_changed.connect(self._reload)
         self.nav_bar.tab_selected.connect(self._show_tab)
         self.launch_action.triggered.connect(self._open_expense_dialog)
+        self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
         self.cards_action.triggered.connect(self._open_cards_dialog)
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
         self.people_action.triggered.connect(self._open_people_dialog)
@@ -241,6 +260,24 @@ class MainWindow(QMainWindow):
         the current period must be re-read (Requirement 9.3, 9.4).
         """
         dialog = self._dialog_factory()
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._reload(
+                self.selector.selected_year(), self.selector.selected_month()
+            )
+
+    def _default_edit_dialog_factory(self, installment_id: int) -> _Dialog:
+        """Build the real expense dialog in edit mode for one installment."""
+        return ExpenseDialog(
+            self._session_factory, parent=self, installment_id=installment_id
+        )
+
+    def _on_row_double_clicked(self, row: int, _column: int) -> None:
+        """Open the edit dialog of the double-clicked row, whatever its column."""
+        item = self.table.item(row, 0)
+        installment_id = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not isinstance(installment_id, int):
+            return
+        dialog = self._edit_dialog_factory(installment_id)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._reload(
                 self.selector.selected_year(), self.selector.selected_month()
@@ -382,6 +419,10 @@ class MainWindow(QMainWindow):
         """Create the installments table with its pt-BR column headers."""
         table = QTableWidget(0, len(_COLUMN_HEADERS), self)
         table.setHorizontalHeaderLabels(list(_COLUMN_HEADERS))
+        # A double click opens the edit dialog, so the cell's inline editor is off.
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         return table
 
     def _build_layout(self) -> None:
@@ -427,3 +468,10 @@ class MainWindow(QMainWindow):
                 self.table.setItem(
                     row_index, column_index, QTableWidgetItem(value)
                 )
+            self._tag_row(row_index, row)
+
+    def _tag_row(self, row_index: int, row: InstallmentRow) -> None:
+        """Store the installment id on the row's first cell for the double click."""
+        first = self.table.item(row_index, 0)
+        if first is not None and row.installment_id is not None:
+            first.setData(Qt.ItemDataRole.UserRole, row.installment_id)

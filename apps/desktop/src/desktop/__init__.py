@@ -5,4 +5,4 @@ database bootstrap and logging to the Qt UI. It is the only package allowed to
 import both Qt and SQLAlchemy-backed collaborators.
 """
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"

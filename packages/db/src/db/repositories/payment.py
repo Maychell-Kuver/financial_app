@@ -69,3 +69,18 @@ class PaymentRepository:
             .all()
         )
         return [model_to_payment(row) for row in rows]
+
+    def delete_by_installment(self, installment_id: int) -> int:
+        """Delete every payment of an installment; return how many were removed.
+
+        The edit flow re-registers the automatic payment of an edited
+        installment, so it first drops the stale one. A FK-safe bulk delete
+        (payments are leaves) that returns 0 when there was nothing to remove.
+        """
+        removed = (
+            self._session.query(PaymentModel)
+            .filter(PaymentModel.installment_id == installment_id)
+            .delete(synchronize_session=False)
+        )
+        self._session.flush()
+        return int(removed)

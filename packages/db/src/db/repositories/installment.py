@@ -6,6 +6,7 @@ from core.domain import Installment
 
 from db.models import Installment as InstallmentModel
 from db.repositories._mappers import installment_to_model, model_to_installment
+from db.repositories.errors import RecordNotFoundError
 
 
 class InstallmentRepository:
@@ -25,6 +26,38 @@ class InstallmentRepository:
         """Return the domain Installment (due_date as date), or None."""
         model = self._session.get(InstallmentModel, installment_id)
         return model_to_installment(model) if model is not None else None
+
+    def update(self, installment: Installment) -> Installment:
+        """Rewrite amount, due_date and competence of an existing installment.
+
+        The edit flow changes one installment's value or due date in place so
+        its id and its payments survive. ``expense_id`` and ``number`` never
+        change here.
+
+        Raises:
+            RecordNotFoundError: installment.id is None or no row has that id.
+        """
+        model = self._require_model(installment.id)
+        updated = installment_to_model(installment)
+        model.amount = updated.amount
+        model.due_date = updated.due_date
+        model.reference_month = updated.reference_month
+        model.reference_year = updated.reference_year
+        self._session.flush()
+        return model_to_installment(model)
+
+    def _require_model(self, installment_id: int | None) -> InstallmentModel:
+        """Return the row for an id or raise RecordNotFoundError."""
+        model = (
+            self._session.get(InstallmentModel, installment_id)
+            if installment_id is not None
+            else None
+        )
+        if model is None:
+            raise RecordNotFoundError(
+                "installment", installment_id if installment_id else -1
+            )
+        return model
 
     def list_by_expense(self, expense_id: int) -> list[Installment]:
         """Return every installment belonging to the given expense."""

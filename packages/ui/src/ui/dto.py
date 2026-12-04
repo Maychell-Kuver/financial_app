@@ -156,6 +156,10 @@ class InstallmentRow:
     # Debtor name, "—" (required but missing) or ""; defaulted so existing
     # constructors stay valid.
     debtor_label: str = ""
+    # Row identity for the double-click edit. Excluded from equality so the
+    # display value of a row stays what the existing comparisons check.
+    expense_id: int | None = field(default=None, compare=False)
+    installment_id: int | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)

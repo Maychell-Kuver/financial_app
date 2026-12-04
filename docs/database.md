@@ -314,6 +314,14 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
    independente do `due_date` da parcela.
 5. **Renomear** `person` / `category` / `payment_method` não afeta o histórico — vínculos por `id`.
 6. **Exclusão** é DELETE físico, sempre com confirmação na UI.
+6.1. **Edição** (duplo clique na linha, `core.services.expense_edit` + `ui.viewmodels.expense_edit`):
+   campos do `expense` (nome, pessoa, categoria, forma, modalidade, devedor, data de compra) valem
+   para todas as parcelas; `amount` e `due_date` valem para a parcela clicada ou para ela e as de
+   número maior (vencimentos seguintes avançam mês a mês, dia limitado a 28). `expense.total_amount`
+   acompanha a diferença das parcelas alteradas. Parcela com `payment` que a regra de pagamento
+   automático não explica (pagamento manual ou parcial) é protegida: não muda e é informada.
+   Nas demais, o `payment` automático é apagado e registrado de novo. A competência da parcela
+   acompanha o novo vencimento, exceto no crédito. Quantidade de parcelas não é editável.
 7. **Modalidade no gasto** (`expense.modality`), não na forma de pagamento: o mesmo cartão
    pode ser usado em crédito e débito no mesmo dia sem duplicar cadastro em `payment_method`.
 8. **Padrão supertipo/subtipo**: `card` liga 1:1 a `payment_method` via FK `UNIQUE`.

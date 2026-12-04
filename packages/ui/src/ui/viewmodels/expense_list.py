@@ -119,6 +119,8 @@ def map_installment_to_row(
             installment.amount, total_paid, installment.due_date, today
         ),
         debtor_label=debtor_label,
+        expense_id=expense.id,
+        installment_id=installment.id,
     )
 
 

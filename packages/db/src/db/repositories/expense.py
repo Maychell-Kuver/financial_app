@@ -6,6 +6,7 @@ from core.domain import Expense
 
 from db.models import Expense as ExpenseModel
 from db.repositories._mappers import expense_to_model, model_to_expense
+from db.repositories.errors import RecordNotFoundError
 
 
 class ExpenseRepository:
@@ -25,6 +26,38 @@ class ExpenseRepository:
         """Return the domain Expense for an id, or None if it does not exist."""
         model = self._session.get(ExpenseModel, expense_id)
         return model_to_expense(model) if model is not None else None
+
+    def update(self, expense: Expense) -> Expense:
+        """Overwrite the mutable columns of an existing expense; keep its id.
+
+        Used by the edit flow (double-click): the expense-level fields (name,
+        total, dates, person, debtor, category, payment method, modality) are
+        rewritten in place so the installments keep their ids and payments.
+
+        Raises:
+            RecordNotFoundError: expense.id is None or no row has that id.
+        """
+        model = self._require_model(expense.id)
+        updated = expense_to_model(expense)
+        for column in (
+            "group_id", "name", "total_amount", "purchase_date", "ref_month",
+            "ref_year", "person_id", "debtor_id", "category_id",
+            "payment_method_id", "modality", "total_installments",
+        ):
+            setattr(model, column, getattr(updated, column))
+        self._session.flush()
+        return model_to_expense(model)
+
+    def _require_model(self, expense_id: int | None) -> ExpenseModel:
+        """Return the row for an id or raise RecordNotFoundError."""
+        model = (
+            self._session.get(ExpenseModel, expense_id)
+            if expense_id is not None
+            else None
+        )
+        if model is None:
+            raise RecordNotFoundError("expense", expense_id if expense_id else -1)
+        return model
 
     def list_by_period(self, year: int, month: int) -> list[Expense]:
         """Return every expense whose ref_year/ref_month match the period."""

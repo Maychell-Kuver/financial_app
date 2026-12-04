@@ -114,6 +114,7 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
   - forma é cartão → seletor crédito/débito aparece
   - parcelado → preview ("12x de R$ X — 1ª em 10/10")
 - Exclusão com confirmação explícita
+- **Editar um gasto**: duplo clique em qualquer coluna da linha abre o formulário preenchido. Em gasto parcelado, mudar nome, categoria, forma de pagamento etc. pede confirmação e vale para todas as parcelas; mudar valor ou vencimento pergunta "Só esta parcela" ou "Esta e as seguintes". Parcelas com pagamento manual não mudam e são avisadas. Quantidade de parcelas não se edita: exclua e lance de novo
 
 ### Cadastros
 
