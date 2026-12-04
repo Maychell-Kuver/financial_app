@@ -1,7 +1,8 @@
 """ReportsPage — the "Relatórios" tab: spending per category as a donut.
 
-Has its own ``MonthSelector`` (starting on the current month), a ``DonutChart``
-and a legend table (category, amount, percent). Besides the categories the
+Has its own ``MonthSelector`` (starting on the current month), an "Agrupar por"
+combo (category, the default, or payment method), a ``DonutChart``
+and a legend table (category or method, amount, percent). Besides the categories the
 donut shows the unused part of the family salary and of the Vale (blue
 slices). A checkbox decides whether bills with a debtor count as spent in
 that calculation; an overspend shows a warning. Without any slice it shows
@@ -12,7 +13,11 @@ short-lived session per reload.
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import CategorySlice
-from ui.viewmodels.month_report import MonthReport, MonthReportViewModel
+from ui.viewmodels.month_report import (
+    MonthReport,
+    MonthReportViewModel,
+    ReportGrouping,
+)
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import color_of_slice
 from ui.widgets.donut_chart import DonutChart
@@ -22,6 +27,7 @@ from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QTableWidget,
@@ -33,6 +39,12 @@ from PySide6.QtWidgets import (
 EMPTY_MESSAGE = "Sem gastos no período"
 DEBTORS_CHECK_TEXT = "Considerar o que devem no cálculo de dinheiro/vale não usado?"
 _LEGEND_HEADERS = ("Categoria", "Valor", "%")
+# (combo text, grouping, legend header of the first column); first is the default.
+_GROUP_OPTIONS = (
+    ("Categoria", ReportGrouping.CATEGORY, "Categoria"),
+    ("Método de pagamento", ReportGrouping.PAYMENT_METHOD, "Método"),
+)
+GROUP_LABEL_TEXT = "Agrupar por"
 _SWATCH_SIZE = 14
 _WARNING_STYLE = "color: #c0392b; font-weight: bold;"
 
@@ -58,6 +70,7 @@ class ReportsPage(QWidget):
         super().__init__(parent)
         self._session_factory = session_factory
         self.selector = MonthSelector(self)
+        self.group_combo = self._build_group_combo()
         self.consider_debtors_check = QCheckBox(DEBTORS_CHECK_TEXT, self)
         self.warning_label = self._build_warning_label()
         self.chart = DonutChart(self)
@@ -66,6 +79,24 @@ class ReportsPage(QWidget):
         self._build_layout()
         self.selector.period_changed.connect(self._reload_period)
         self.consider_debtors_check.toggled.connect(self.reload)
+        self.group_combo.currentIndexChanged.connect(self._on_grouping_changed)
+        self.reload()
+
+    def _build_group_combo(self) -> QComboBox:
+        """Create the "Agrupar por" combo, keyed by ``ReportGrouping``."""
+        combo = QComboBox(self)
+        for text, grouping, _header in _GROUP_OPTIONS:
+            combo.addItem(text, grouping)
+        return combo
+
+    def _grouping(self) -> ReportGrouping:
+        """The grouping currently chosen in the combo."""
+        return self.group_combo.currentData()
+
+    def _on_grouping_changed(self) -> None:
+        """Slot for the combo: relabel the legend's first column and reload."""
+        header = _GROUP_OPTIONS[self.group_combo.currentIndex()][2]
+        self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
         self.reload()
 
     def _build_warning_label(self) -> QLabel:
@@ -88,8 +119,12 @@ class ReportsPage(QWidget):
         body = QHBoxLayout()
         body.addWidget(self.chart, 3)
         body.addWidget(self.legend, 2)
+        group_row = QHBoxLayout()
+        group_row.addWidget(QLabel(GROUP_LABEL_TEXT, self))
+        group_row.addWidget(self.group_combo, 1)
         layout = QVBoxLayout(self)
         layout.addWidget(self.selector)
+        layout.addLayout(group_row)
         layout.addWidget(self.consider_debtors_check)
         layout.addWidget(self.warning_label)
         layout.addLayout(body)
@@ -110,10 +145,13 @@ class ReportsPage(QWidget):
         include_debtors = self.consider_debtors_check.isChecked()
         session = self._session_factory()
         try:
-            refs = ReferenceDataViewModel(session).categories()
-            names = {ref.id: ref.name for ref in refs}
-            return MonthReportViewModel(session, names).report_for_period(
-                year, month, include_debtors
+            reference = ReferenceDataViewModel(session)
+            names = {ref.id: ref.name for ref in reference.categories()}
+            view_model = MonthReportViewModel(
+                session, names, payment_methods=reference.payment_methods()
+            )
+            return view_model.report_for_period(
+                year, month, include_debtors, self._grouping()
             )
         finally:
             session.close()

@@ -6,6 +6,7 @@ it once; seeding several expenses in one database is therefore safe.
 """
 
 from datetime import date
+from typing import Literal
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -59,13 +60,15 @@ def seed_spending(
     debtor: str | None = None,
     name: str = "Gasto",
     method: tuple[str, str] = ("Pix", "pix"),
+    modality: Literal["credit", "debit"] | None = None,
 ) -> None:
     """Seed one expense with one installment of ``amount`` centavos.
 
     The installment competence is (ref_month, ref_year). ``debtor`` names the
     person owing the expense (a debtor part); None means the owner's own part.
     ``method`` is the (name, type) of the payment method; an existing one with
-    that name (e.g. a seeded Vale) is reused.
+    that name (e.g. a seeded Vale) is reused. ``modality`` ('credit'/'debit')
+    is stored on the expense as-is; None keeps the previous behavior.
     """
     with unit_of_work(session_factory) as session:
         owner_id = ensure_person(session, "Alice")
@@ -83,6 +86,7 @@ def seed_spending(
                 payment_method_id=method_id,
                 total_installments=1,
                 debtor_id=debtor_id,
+                modality=modality,
             )
         )
         InstallmentRepository(session).add(

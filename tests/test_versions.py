@@ -24,11 +24,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump of core/ui/desktop for rounding tithe/offering up to the centavo,
 # plus a MINOR bump of ui for the bottom nav bar and the category donut chart report,
 # plus a PATCH bump of ui so the report counts every bill (debtor parts included),
-# plus a MINOR bump of ui for the unused salary/Vale slices and the debtor checkbox.
+# plus a MINOR bump of ui for the unused salary/Vale slices and the debtor checkbox,
+# plus a MINOR bump of ui for the report grouped by payment method.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.8.1",
     "packages/db/pyproject.toml": "0.11.0",
-    "packages/ui/pyproject.toml": "0.18.0",
+    "packages/ui/pyproject.toml": "0.19.0",
     "apps/desktop/pyproject.toml": "0.7.1",
 }
 

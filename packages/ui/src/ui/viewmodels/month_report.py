@@ -12,10 +12,11 @@ neither a slice nor a warning. Qt-free; persistence only through repositories.
 """
 
 from dataclasses import dataclass
+from enum import Enum
 
 from sqlalchemy.orm import Session
 
-from ui.dto import CategorySlice
+from ui.dto import CategorySlice, PaymentMethodRef
 from ui.formatting import centavos_to_reais_str
 from ui.viewmodels.category_spending import (
     SpendEntry,
@@ -31,6 +32,11 @@ from ui.viewmodels.household_budget import (
     voucher_payment_method_ids,
     voucher_total_cents,
 )
+from ui.viewmodels.payment_method_spending import (
+    payment_color_index,
+    payment_group_label,
+    totals_by_payment_method,
+)
 from ui.viewmodels.unused_amounts import unused_amount
 from ui.widgets.chart_palette import SALARY_UNUSED_COLOR, VOUCHER_UNUSED_COLOR
 
@@ -40,6 +46,13 @@ VOUCHER_UNUSED_LABEL = "Parte do vale não usada"
 # (slice label, color, word used in the overspend warning)
 _SALARY_STYLE = (SALARY_UNUSED_LABEL, SALARY_UNUSED_COLOR, "salário")
 _VOUCHER_STYLE = (VOUCHER_UNUSED_LABEL, VOUCHER_UNUSED_COLOR, "vale")
+
+
+class ReportGrouping(Enum):
+    """What the spending slices are grouped by (the blue slices stay either way)."""
+
+    CATEGORY = "category"
+    PAYMENT_METHOD = "payment_method"
 
 
 @dataclass(frozen=True)
@@ -84,17 +97,28 @@ class MonthReportViewModel:
     """Build the month's ``MonthReport`` for the donut chart.
 
     ``category_names`` maps every category id to its name (also the stable
-    color order). Example:
+    color order). ``payment_methods`` is only needed for the PAYMENT_METHOD
+    grouping. Example:
         >>> MonthReportViewModel(session, {1: "Mercado"}).report_for_period(2026, 11, False)
         MonthReport(slices=[...], warnings=[])
     """
 
-    def __init__(self, session: Session, category_names: dict[int, str]) -> None:
+    def __init__(
+        self,
+        session: Session,
+        category_names: dict[int, str],
+        payment_methods: list[PaymentMethodRef] | None = None,
+    ) -> None:
         self._session = session
         self._category_names = category_names
+        self._payment_methods = payment_methods or []
 
     def report_for_period(
-        self, year: int, month: int, include_debtors: bool
+        self,
+        year: int,
+        month: int,
+        include_debtors: bool,
+        grouping: ReportGrouping = ReportGrouping.CATEGORY,
     ) -> MonthReport:
         """Return the slices and overspend warnings for the competence month."""
         entries = period_entries(self._session, year, month)
@@ -105,11 +129,33 @@ class MonthReportViewModel:
             (_SALARY_STYLE, salary_total_cents(self._session), spent_salary),
             (_VOUCHER_STYLE, voucher_total_cents(self._session, year, month), spent_voucher),
         )
-        items = self._category_items(entries)
+        items = self._spending_items(entries, grouping)
         warnings: list[str] = []
         for style, total, spent in budgets:
             self._add_unused(items, warnings, style, total, spent)
         return MonthReport(slices=self._to_slices(items), warnings=warnings)
+
+    def _spending_items(
+        self, entries: list[SpendEntry], grouping: ReportGrouping
+    ) -> list[_Item]:
+        """Spending slices grouped as requested, largest first."""
+        if grouping is ReportGrouping.PAYMENT_METHOD:
+            return self._payment_method_items(entries)
+        return self._category_items(entries)
+
+    def _payment_method_items(self, entries: list[SpendEntry]) -> list[_Item]:
+        """Payment-method totals (card credit/debit apart), largest first."""
+        methods = self._payment_methods
+        totals = totals_by_payment_method(entries, methods)
+        ranked = sorted(totals.items(), key=lambda pair: -pair[1])
+        return [
+            _Item(
+                payment_group_label(group, methods),
+                amount,
+                payment_color_index(group, methods),
+            )
+            for group, amount in ranked
+        ]
 
     def _category_items(self, entries: list[SpendEntry]) -> list[_Item]:
         """Category totals, largest first."""
