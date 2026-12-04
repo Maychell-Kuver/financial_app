@@ -22,16 +22,19 @@ from db.session import create_db_engine, create_session_factory
 from ui.dto import InstallmentRow
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
+from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.people_dialog import PeopleDialog
+from ui.windows.reports_page import ReportsPage
 from ui.windows.vouchers_dialog import VouchersDialog
 
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QDialog,
     QMainWindow,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -96,6 +99,7 @@ _CARDS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de cartões."
 _PEOPLE_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de pessoas."
 _VOUCHERS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de vales."
 _CARDS_FAILURE_TIMEOUT_MS = 5000
+_REPORTS_INDEX = 1  # position of ReportsPage in the stack / BottomNavBar tab
 
 _COLUMN_HEADERS = (
     "Nome",
@@ -189,6 +193,9 @@ class MainWindow(QMainWindow):
         )
         self.selector = MonthSelector(self)
         self.table = self._build_table()
+        self.stack = QStackedWidget(self)
+        self.nav_bar = BottomNavBar(self)
+        self.reports_page = ReportsPage(self._session_factory, parent=self)
         self.launch_action = QAction("Lançar gasto", self)
         self.cards_action = QAction("Cartões", self)
         self.vouchers_action = QAction("Vales", self)
@@ -196,6 +203,7 @@ class MainWindow(QMainWindow):
         self._build_layout()
         self._build_menu_bar()
         self.selector.period_changed.connect(self._reload)
+        self.nav_bar.tab_selected.connect(self._show_tab)
         self.launch_action.triggered.connect(self._open_expense_dialog)
         self.cards_action.triggered.connect(self._open_cards_dialog)
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
@@ -327,12 +335,25 @@ class MainWindow(QMainWindow):
         return table
 
     def _build_layout(self) -> None:
-        """Stack the selector and the table vertically."""
+        """Stack the pages (0 = Gastos, 1 = Relatórios) above the bottom nav bar."""
+        expenses_page = QWidget(self)
+        page_layout = QVBoxLayout(expenses_page)
+        page_layout.addWidget(self.selector)
+        page_layout.addWidget(self.table)
+        self.stack.addWidget(expenses_page)
+        self.stack.addWidget(self.reports_page)
         central = QWidget(self)
         layout = QVBoxLayout(central)
-        layout.addWidget(self.selector)
-        layout.addWidget(self.table)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.stack)
+        layout.addWidget(self.nav_bar)
         self.setCentralWidget(central)
+
+    def _show_tab(self, index: int) -> None:
+        """Switch the page; opening Relatórios re-reads the data first."""
+        if index == _REPORTS_INDEX:
+            self.reports_page.reload()
+        self.stack.setCurrentIndex(index)
 
     def _reload(self, year: int, month: int) -> None:
         """Reload the table with the installments for the given period."""

@@ -153,6 +153,25 @@ class InstallmentRow:
     debtor_label: str = ""
 
 
+@dataclass(frozen=True)
+class CategorySlice:
+    """One category's share of a month's spending, for the donut chart.
+
+    ``color_index`` is the category's position in the full category list (by
+    id), so a category keeps its color across months whatever its ranking.
+
+    Example:
+        >>> CategorySlice("Mercado", 15_000, "R$ 150,00", "100,0%", 0).category_label
+        'Mercado'
+    """
+
+    category_label: str
+    amount_cents: int
+    amount_display: str  # "R$ 150,00"
+    percent_display: str  # "45,5%"
+    color_index: int
+
+
 @dataclass
 class ExpenseDraft:
     """Mutable input the expense form gathers and hands to the viewmodel.
