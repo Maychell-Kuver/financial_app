@@ -20,7 +20,8 @@
 payment_method 1──────────────────────────────* expense
      │                                              │
      │ 1                                            │* (grupo_id)
-     └── 1 card                        person ──────┘
+     ├── 1 card                        person ──────┘
+     └── 1 voucher_card ──── * voucher_recharge_term
                                        (pessoa_id / devedor_id)
 
 expense 1──── * installment 1──── * payment
@@ -31,6 +32,7 @@ expense 1──── * installment 1──── * payment
 - **expense** referencia `payment_method`, `category` e `person` por FK obrigatória.
 - **card** é um subtipo de `payment_method` (1:1 via FK UNIQUE) — colunas específicas de cartão nunca vão para `payment_method`.
 - **installment** pertence a um `expense`; **payment** pertence a um `installment` (pagamentos parciais = múltiplas linhas).
+- **voucher_card** (Vale) é outro subtipo 1:1 de `payment_method`, com dono em `person`. Sua recarga fica em **voucher_recharge_term**: uma linha por mudança de valor/dia, válida a partir de um ano/mês.
 - `group_id` em `expense` agrupa gastos irmãos gerados por uma divisão entre N pessoas.
 
 ## 3. DDL completo
@@ -41,10 +43,20 @@ PRAGMA foreign_keys = ON;
 -- ============================================================
 -- Table: person (pessoa)
 -- Pessoas envolvidas nos gastos (responsável ou devedor).
+-- Migrações 005 (salário, dízimo, oferta) e 009 (papéis).
 -- ============================================================
 CREATE TABLE person (
-    id   INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT    NOT NULL UNIQUE   -- nome da pessoa
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    name              TEXT    NOT NULL UNIQUE,      -- nome da pessoa
+    can_own           INTEGER NOT NULL DEFAULT 1,   -- 1 = pode ser dona de gastos
+    can_be_debtor     INTEGER NOT NULL DEFAULT 0,   -- 1 = pode ser devedora
+    gross_salary      INTEGER NOT NULL DEFAULT 0,   -- centavos
+    salary_deductions INTEGER NOT NULL DEFAULT 0,   -- centavos
+    is_tither         INTEGER NOT NULL DEFAULT 0,
+    is_offerer        INTEGER NOT NULL DEFAULT 0,
+    offering_percent  INTEGER NOT NULL DEFAULT 0,   -- 0 a 100
+    active            INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT ck_person_has_role CHECK (can_own = 1 OR can_be_debtor = 1)
 );
 
 -- ============================================================
@@ -60,12 +72,13 @@ CREATE TABLE category (
 
 -- ============================================================
 -- Table: payment_method (forma de pagamento)
--- Tipo: 'cash' | 'pix' | 'boleto' | 'card'
+-- Tipo: 'cash' | 'pix' | 'boleto' | 'card' | 'voucher' (voucher desde a migração 006)
 -- ============================================================
 CREATE TABLE payment_method (
     id   INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT    NOT NULL UNIQUE,
-    type TEXT    NOT NULL CHECK (type IN ('cash', 'pix', 'boleto', 'card'))
+    type TEXT    NOT NULL CONSTRAINT ck_payment_method_type
+                          CHECK (type IN ('cash', 'pix', 'boleto', 'card', 'voucher'))
 );
 
 -- ============================================================
@@ -80,6 +93,37 @@ CREATE TABLE card (
     bank               TEXT    NOT NULL,   -- banco emissor
     closing_day        INTEGER NOT NULL,   -- dia de fechamento da fatura
     due_day            INTEGER NOT NULL    -- dia de vencimento da fatura
+);
+
+-- ============================================================
+-- Table: voucher_card (Vale) — migrações 006 e 008
+-- Subtipo 1:1 de payment_method, sem fechamento nem vencimento:
+-- o gasto é quitado na data da compra, como no débito.
+-- ============================================================
+CREATE TABLE voucher_card (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_method_id    INTEGER NOT NULL UNIQUE REFERENCES payment_method(id),
+    owner_person_id      INTEGER NOT NULL REFERENCES person(id),
+    nickname             TEXT    NOT NULL,
+    consider_in_tithe    BOOLEAN NOT NULL DEFAULT 0,   -- migração 008
+    consider_in_offering BOOLEAN NOT NULL DEFAULT 0    -- migração 008
+);
+
+-- ============================================================
+-- Table: voucher_recharge_term (vigência da recarga do Vale)
+-- Uma linha por mudança de valor ou dia; vale a partir do ano/mês.
+-- ============================================================
+CREATE TABLE voucher_recharge_term (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    voucher_card_id   INTEGER NOT NULL REFERENCES voucher_card(id),
+    valid_from_year   INTEGER NOT NULL,
+    valid_from_month  INTEGER NOT NULL,
+    amount_centavos   INTEGER NOT NULL,
+    recharge_day      INTEGER NOT NULL,
+    CONSTRAINT uq_voucher_term_period UNIQUE (voucher_card_id, valid_from_year, valid_from_month),
+    CONSTRAINT ck_voucher_term_month  CHECK (valid_from_month BETWEEN 1 AND 12),
+    CONSTRAINT ck_voucher_term_amount CHECK (amount_centavos > 0),
+    CONSTRAINT ck_voucher_term_day    CHECK (recharge_day BETWEEN 1 AND 31)
 );
 
 -- ============================================================
@@ -147,6 +191,18 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 |---|---|---|---|
 | `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
 | `name` | TEXT | NOT NULL, UNIQUE | Nome da pessoa |
+| `can_own` | INTEGER | NOT NULL, DEFAULT 1 | 1 = pode ser dona de gastos (`expense.person_id`) |
+| `can_be_debtor` | INTEGER | NOT NULL, DEFAULT 0 | 1 = pode ser devedora (`expense.debtor_id`) |
+| `gross_salary` | INTEGER | NOT NULL, DEFAULT 0 | Salário bruto em centavos |
+| `salary_deductions` | INTEGER | NOT NULL, DEFAULT 0 | Descontos em centavos |
+| `is_tither` | INTEGER | NOT NULL, DEFAULT 0 | 1 = dizimista |
+| `is_offerer` | INTEGER | NOT NULL, DEFAULT 0 | 1 = ofertante |
+| `offering_percent` | INTEGER | NOT NULL, DEFAULT 0 | Percentual de oferta, 0 a 100 |
+| `active` | INTEGER | NOT NULL, DEFAULT 1 | 0 = inativa (some dos combos, histórico preservado) |
+
+CHECK `ck_person_has_role`: `can_own = 1 OR can_be_debtor = 1`. As duas flags podem ser 1 ao mesmo tempo.
+Dízimo, oferta e salário líquido **não são gravados**: `core.services.person_pay` calcula na hora.
+A migração 009 substituiu a coluna `type` (`member`/`debtor`) por essas flags; no downgrade, quem pode ser dono volta a `member` e quem tinha os dois papéis perde o de devedor.
 
 ### 4.2 `category` (categoria)
 
@@ -162,7 +218,7 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 |---|---|---|---|
 | `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
 | `name` | TEXT | NOT NULL, UNIQUE | Nome da forma de pagamento |
-| `type` | TEXT | CHECK ∈ {cash, pix, boleto, card} | Tipo: `cash` = dinheiro, `pix`, `boleto`, `card` = cartão |
+| `type` | TEXT | CHECK ∈ {cash, pix, boleto, card, voucher} | Tipo: `cash` = dinheiro, `pix`, `boleto`, `card` = cartão, `voucher` = Vale |
 
 ### 4.4 `card` (cartão)
 
@@ -174,6 +230,30 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 | `bank` | TEXT | NOT NULL | Banco emissor |
 | `closing_day` | INTEGER | NOT NULL | Dia de fechamento da fatura |
 | `due_day` | INTEGER | NOT NULL | Dia de vencimento da fatura |
+
+### 4.4.1 `voucher_card` (Vale)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `payment_method_id` | INTEGER | FK → payment_method, UNIQUE | Vínculo 1:1 com `payment_method` (tipo `voucher`) |
+| `owner_person_id` | INTEGER | FK → person, NOT NULL | Dono do Vale |
+| `nickname` | TEXT | NOT NULL | Apelido (ex.: "Alelo") |
+| `consider_in_tithe` | BOOLEAN | NOT NULL, DEFAULT 0 | 1 = o Vale conta no dízimo do dono |
+| `consider_in_offering` | BOOLEAN | NOT NULL, DEFAULT 0 | 1 = o Vale conta na oferta do dono |
+
+### 4.4.2 `voucher_recharge_term` (vigência da recarga)
+
+| Coluna | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `voucher_card_id` | INTEGER | FK → voucher_card, NOT NULL | Vale |
+| `valid_from_year` | INTEGER | NOT NULL | Ano em que a vigência começa |
+| `valid_from_month` | INTEGER | NOT NULL, 1–12 | Mês em que a vigência começa |
+| `amount_centavos` | INTEGER | NOT NULL, > 0 | Valor da recarga em centavos |
+| `recharge_day` | INTEGER | NOT NULL, 1–31 | Dia da recarga |
+
+UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês, vale a vigência mais recente que já começou (`core.services.recharge_terms.current_term`).
 
 ### 4.5 `expense` (gasto)
 
@@ -216,8 +296,15 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 
 1. **Installment quitado** = `SUM(payment.amount WHERE installment_id = X) >= installment.amount`.
    Pagamentos parciais são suportados — múltiplas linhas em `payment` por `installment`.
-2. **Debtor** (`debtor_id`) só é preenchido quando `category.requires_debtor = 1`.
-   A UI exibe/oculta o campo conforme a categoria selecionada.
+2. **Debtor** (`debtor_id`): no formulário, o campo aparece conforme `category.requires_debtor`.
+   Gastos divididos entre pessoas também gravam `debtor_id` em categorias que não exigem devedor,
+   e a tabela principal mostra o devedor sempre que existir. O devedor deve ter `can_be_debtor = 1`
+   e o dono `can_own = 1`; a mesma pessoa pode ter os dois papéis, mas nunca ser dona e devedora do mesmo gasto.
+2.1. **Pagamento imediato**: ao salvar, as parcelas de gastos em `cash`, `voucher` e cartão de débito
+   já ganham um `payment` do valor total. Pix à vista também; pix parcelado paga só a parcela do mês de
+   referência. `boleto` e crédito nunca nascem pagos (`core.services.auto_payment`, migração 007).
+2.2. **Compra recorrente**: de 2 a 60 meses. Cada mês é um `expense` 1/1 independente (não usa `group_id`
+   nem parcelas), com o dia limitado a 28.
 3. **Valores sempre em centavos** — conversão para reais apenas na exibição (`amount / 100.0`).
 4. **ref_month / ref_year** representam o mês de competência informado pelo usuário,
    independente do `due_date` da parcela.
@@ -242,7 +329,7 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 - **Primeira parcela de compra parcelada**: vence no mês **seguinte** ao de referência.
   Ex.: compra set/2026, 12x, `due_day = 10` → parcela 1 em 10/10/2026, parcela 12 em 10/09/2027.
 - **Boleto**: vencimento informado manualmente pelo usuário.
-- **Pix / dinheiro / débito**: vencimento = `purchase_date`; se ausente, o usuário informa.
+- **Pix / dinheiro / débito / Vale**: vencimento = `purchase_date`; se ausente, o usuário informa.
 
 ## 7. Consultas de referência
 
@@ -318,7 +405,7 @@ INSERT INTO person (name) VALUES ('Sueli');
 ## 9. Observações de implementação
 
 - **Acesso ao banco**: SQLAlchemy 2.0 declarativo tipado (`Mapped[...]`). Um arquivo por modelo em `packages/db/src/db/models/`.
-- **Migrações**: Alembic. `upgrade head` é chamado programaticamente no startup via `packages/desktop/src/desktop/main.py`. Nunca editar o schema manualmente fora de uma migration.
+- **Migrações**: Alembic. `upgrade head` é chamado programaticamente no startup via `apps/desktop/src/desktop/main.py`. Nunca editar o schema manualmente fora de uma migration.
 - **Caminho do banco**: usar `Path(sys.executable).parent` para localizar `financas.db` junto ao `.exe`. A função `get_app_dir()` no bootstrap é a única responsável por esse cálculo.
 - **Backup**: o banco é um arquivo único — uma cópia do `financas.db` com o app fechado já serve. Manter fora de pastas sincronizadas (OneDrive, rede) para evitar corrupção e exposição.
 - **Mensagens de erro**: exceções do banco vêm em inglês — traduzir no tratamento de exceção da UI para a usuária final.

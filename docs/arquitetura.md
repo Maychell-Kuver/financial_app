@@ -74,7 +74,7 @@ O **core nunca importa Qt nem SQLAlchemy** — regras de negócio testadas com o
 pessoa            (id, nome)
 categoria         (id, nome, exige_devedor BOOLEAN)
 
-forma_pagamento   (id, nome, tipo)          -- tipo: 'dinheiro' | 'pix' | 'boleto' | 'cartao'
+forma_pagamento   (id, nome, tipo)          -- tipo: 'dinheiro' | 'pix' | 'boleto' | 'cartao' (+ 'vale', ver seção 12)
 cartao            (id, forma_pagamento_id UNIQUE FK, apelido, banco,
                    dia_fechamento, dia_vencimento)   -- 1 linha por cartão físico
 
@@ -132,7 +132,7 @@ pagamento         (id, installment_id, data, valor)  -- N pagamentos por install
 
 ### 6.1 Cadastros básicos
 - Formas de pagamento (nome, tipo; cartões ganham apelido, banco, fechamento e vencimento).
-- Pessoas (nome). A própria mãe é cadastrada como pessoa.
+- Pessoas (nome, papéis, salário, dízimo e oferta; ver seção 12). A própria mãe é cadastrada como pessoa.
 - Categorias (nome, se exige devedor). Campos de devedor só aparecem no formulário
   quando a categoria exige.
 
@@ -237,3 +237,23 @@ projeção do mês seguinte.
 - Um devedor por parte (a divisão em N gera N gastos — não há frações dentro de um gasto).
 - Sem receitas/entradas (o modelo `transação` fica para uma v2, se necessário).
 - Sem conciliação de fatura (tabela `fatura` futura, se houver demanda real).
+
+## 12. Evolução depois da v1
+
+Mudanças feitas depois das decisões acima. Os nomes aqui seguem o código (inglês); o schema
+atual está em `docs/database.md`.
+
+- **Pessoas** (migrações 005 e 009): ganharam salário bruto, descontos, dizimista, ofertante,
+  percentual de oferta e `active`. O papel é dado por duas flags independentes, `can_own` e
+  `can_be_debtor`, e a mesma pessoa pode ter as duas (ex.: cônjuge). Dízimo, oferta e salário
+  líquido não são gravados; `core.services.person_pay` calcula na hora, arredondando para cima
+  ao centavo.
+- **Vale** (migrações 006 e 008): novo tipo de forma de pagamento `voucher`, subtipo 1:1 como o
+  cartão, mas sem fechamento nem vencimento (quitado na data da compra). A recarga (valor e dia)
+  fica em vigências por mês/ano. Cada Vale indica se conta no dízimo e na oferta do dono.
+- **Pagamento imediato** (migração 007): dinheiro, Vale, débito e Pix à vista nascem pagos.
+  Pix parcelado paga só a parcela do mês de referência (`core.services.auto_payment`).
+- **Compra recorrente**: N gastos 1/1 independentes, um por mês (2 a 60). Não é parcelamento e
+  não aceita divisão entre devedores.
+- **UI**: a janela abre maximizada, com barra de menu (`Gastos > Lançar gasto`;
+  `Cadastros > Cartões / Vales / Pessoas`). A tabela principal tem a coluna Devedor.

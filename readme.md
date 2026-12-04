@@ -72,11 +72,13 @@ O **core nunca importa Qt nem SQLAlchemy** — regras de negócio testadas com o
 
 ## Modelo de dados (resumo)
 
-Sete tabelas: `person`, `category`, `payment_method`, `card`, `expense`, `parcel`, `payment`.
+Nove tabelas: `person`, `category`, `payment_method`, `card`, `voucher_card`, `voucher_recharge_term`, `expense`, `installment`, `payment`.
 
 - `expense` é o registro central; cada compra gera uma ou mais parcelas em `installment`.
 - Pagamentos vão para `payment` (suporta quitação parcial em múltiplas etapas).
 - `card` é subtipo 1:1 de `payment_method` — colunas de fechamento/vencimento ficam em `card`.
+- `voucher_card` é subtipo 1:1 de `payment_method` (tipo `voucher`, o Vale). A recarga fica em `voucher_recharge_term`: valor e dia valem a partir de um mês/ano, com uma linha por mudança (nunca uma por mês).
+- `person` tem os papéis `can_own` (pode ser dona de gastos) e `can_be_debtor` (pode ser devedora), ao menos um obrigatório. Uma mesma pessoa pode ter os dois. Também guarda salário bruto, descontos, dizimista, ofertante, percentual de oferta e `active`.
 - Divisão entre N pessoas gera gastos irmãos com o mesmo `group_id`.
 
 Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
@@ -89,6 +91,10 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 - **ref_month / ref_year** representam o mês de competência, independente do `due_date` da parcela
 - **Modalidade** (`credit` / `debit`) fica no `expense`, não na `payment_method` — o mesmo cartão pode ser usado nas duas modalidades sem duplicar cadastro
 - Renomear `person` / `category` / `payment_method` não afeta o histórico (vínculos por `id`)
+- **Pagamento imediato**: gastos em dinheiro, Vale e cartão de débito nascem com todas as parcelas pagas. Pix à vista também. Pix parcelado paga só a parcela do mês de referência. Boleto e crédito nunca nascem pagos (`core.services.auto_payment`; a migração 007 corrigiu os gastos antigos)
+- **Dízimo, oferta e salário líquido** são calculados na hora e nunca gravados. Dízimo = 10% do bruto, arredondado para cima ao centavo. Oferta = percentual sobre (bruto − dízimo), também para cima. Líquido = bruto − dízimo − oferta − descontos (`core.services.person_pay`)
+- **Dono e devedor**: uma pessoa pode ter os dois papéis, mas nunca ser dona e devedora do mesmo gasto
+- **Compra recorrente**: de 2 a 60 meses, contando o mês da compra. Não é parcelamento: cada mês vira um gasto 1/1 independente, que pode ser pago, editado ou excluído sozinho. O dia é limitado a 28 para não cair em mês curto. Não combina com parcelas nem com divisão entre devedores
 
 ## Telas (janela única, master-detail)
 
@@ -115,7 +121,8 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 
 ### Cartões
 
-O botão **Cartões** fica na janela principal, ao lado de **Lançar gasto**, e abre a
+A janela principal abre maximizada e tem uma barra de menu: **Gastos** > Lançar gasto e
+**Cadastros** > Cartões, Vales e Pessoas. **Cadastros > Cartões** abre a
 lista de cartões cadastrados (ordenada por apelido, sem distinguir maiúsculas de minúsculas).
 Ao fechar a janela, a tabela de gastos do período é recarregada.
 
@@ -143,6 +150,28 @@ Ao selecioná-lo, aparece o seletor crédito/débito:
 
 Criar, editar e excluir cartões atualiza o combo sem reiniciar o programa.
 
+### Vales
+
+**Cadastros > Vales** abre a lista de vales (vale-refeição, alimentação etc.). O Vale não tem
+fechamento nem vencimento: o gasto é quitado na data da compra, como no débito.
+
+- **Criar/editar**: apelido, dono (membro ativo), valor da recarga (R$) e dia da recarga (1 a 31)
+- **Vigência da recarga**: ao editar, escolha "Corrigir vigência atual" ou "Nova a partir do mês"
+  (informe MM/AAAA). Meses anteriores mantêm o valor e o dia que valiam na época
+- **Dízimo e oferta**: o formulário pergunta "Considerar no dízimo" e "Considerar na oferta"
+- No lançamento de gasto, escolher um Vale esconde os campos de parcelamento
+
+### Pessoas
+
+**Cadastros > Pessoas** lista as pessoas e abre o formulário com nome, papéis ("Membro (pode ser dono)"
+e "Devedor (pode ser devedor)"), salário bruto, descontos, "Dizimista", "Ofertante" e percentual
+de oferta (0 a 100). Dízimo, oferta e salário líquido aparecem recalculados enquanto você digita.
+A tabela principal de gastos tem a coluna **Devedor**.
+
+### Gasto recorrente
+
+No formulário de gasto, "Recorrente" = Sim mostra a quantidade de meses (2 a 60, padrão 12).
+
 ## Princípios de UX
 
 - Tipografia 12pt+, botões largos, linguagem leiga (sem jargão contábil)
@@ -153,7 +182,7 @@ Criar, editar e excluir cartões atualiza o combo sem reiniciar o programa.
 
 - Formas de pagamento: Dinheiro (`cash`), Pix (`pix`), Boleto (`boleto`)
 - Categorias: Mercado, Contas fixas, Lazer, Saúde, Devem (`requires_debtor = 1`)
-- Pessoas: Sueli
+- Pessoas: Sueli (confirmar: nenhuma migração faz esse seed hoje)
 - Cartões: cadastrados pelo usuário via UI
 
 ## Comandos

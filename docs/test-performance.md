@@ -2,6 +2,9 @@
 
 Medições de `uv run pytest` na máquina de desenvolvimento (Windows, PowerShell 5.1).
 
+> Os números das seções abaixo foram medidos na época da migração 005 (868 testes) e ficam como
+> histórico. Em 04/12/2026, com as migrações até a 009: **1207 testes em ~20s** (padrão, perfil `dev` + xdist).
+
 ## Baseline (antes da otimização)
 
 `uv run pytest --durations=0 -q` → **856 passed em ~130s** (132,2s e 128,7s em duas execuções).
@@ -15,7 +18,7 @@ Medições de `uv run pytest` na máquina de desenvolvimento (Windows, PowerShel
 | desktop |  0,7s  |  1,7s  |  31    |
 | ui      | 32,0s  | 52,0s  | 526    |
 
-O setup (~50s) vem quase todo da fixture `migrated_engine`, que roda as 5 migrações
+O setup (~50s) vem quase todo da fixture `migrated_engine`, que rodava as 5 migrações então existentes (hoje são 9)
 Alembic (modo batch) a cada teste: ~0,11s por teste que usa banco.
 
 ### Arquivos mais caros
