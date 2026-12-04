@@ -41,6 +41,7 @@ from ui.viewmodels.payment_method_support import (
     expenses_phrase,
 )
 from ui.viewmodels.references import ReferenceDataViewModel
+from ui.viewmodels.voucher_pay_flags import effective_pay_flags
 from ui.viewmodels.voucher_validation import ValidatedVoucher, validate_voucher_form
 
 logger = logging.getLogger(__name__)
@@ -120,6 +121,19 @@ def _require_active_member(session: Session, owner_id: int) -> None:
         raise _InvalidOwnerError(owner_id)
 
 
+def _owner_pay_flags(session: Session, data: ValidatedVoucher) -> tuple[bool, bool]:
+    """Requested tithe/offering flags narrowed to what the owner's roles allow."""
+    owner = PersonRepository(session).get_person(data.owner_id)
+    if owner is None:
+        return (False, False)
+    return effective_pay_flags(
+        owner.is_tither,
+        owner.is_offerer,
+        data.consider_in_tithe,
+        data.consider_in_offering,
+    )
+
+
 def _require_voucher(session: Session, voucher_id: int) -> VoucherCard:
     voucher = VoucherCardRepository(session).get(voucher_id)
     if voucher is None:
@@ -166,6 +180,8 @@ def _to_row(
         owner_name=owner_names.get(voucher.owner_person_id, ""),
         amount_centavos=term.amount_centavos if term else None,
         recharge_day=term.recharge_day if term else None,
+        consider_in_tithe=voucher.consider_in_tithe,
+        consider_in_offering=voucher.consider_in_offering,
     )
 
 
@@ -330,8 +346,15 @@ class VoucherManagementViewModel:
         methods = PaymentMethodRepository(session)
         ensure_nickname_free(methods, data.nickname, None)
         method_id = methods.add(data.nickname, "voucher")
+        tithe, offering = _owner_pay_flags(session, data)
         saved = VoucherCardRepository(session).add(
-            VoucherCard(method_id, data.nickname, data.owner_id)
+            VoucherCard(
+                method_id,
+                data.nickname,
+                data.owner_id,
+                consider_in_tithe=tithe,
+                consider_in_offering=offering,
+            )
         )
         assert saved.id is not None
         RechargeTermRepository(session).upsert(_new_term(saved.id, data))
@@ -344,8 +367,16 @@ class VoucherManagementViewModel:
         if data.owner_id != current.owner_person_id:
             _require_active_member(session, data.owner_id)
         self._rename(session, current, data.nickname)
+        tithe, offering = _owner_pay_flags(session, data)
         VoucherCardRepository(session).update(
-            VoucherCard(current.payment_method_id, data.nickname, data.owner_id, voucher_id)
+            VoucherCard(
+                current.payment_method_id,
+                data.nickname,
+                data.owner_id,
+                voucher_id,
+                tithe,
+                offering,
+            )
         )
         if mode == "correct_current":
             _correct_term_in_force(session, current, data, self._today())

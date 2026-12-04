@@ -8,15 +8,21 @@ class VoucherCard:
     Unlike ``Card`` it has no closing or due day: spending is settled on the
     purchase date, like debit. The recharge schedule lives in ``RechargeTerm``.
 
+    ``consider_in_tithe`` / ``consider_in_offering`` record whether the owner
+    wants this Vale counted in their tithe / offering. They come after ``id`` so
+    existing positional constructions keep working.
+
     Example:
         >>> VoucherCard(payment_method_id=4, nickname="Alelo", owner_person_id=2)
-        VoucherCard(payment_method_id=4, nickname='Alelo', owner_person_id=2, id=None)
+        VoucherCard(payment_method_id=4, nickname='Alelo', owner_person_id=2, id=None, consider_in_tithe=False, consider_in_offering=False)
     """
 
     payment_method_id: int
     nickname: str  # non-empty
     owner_person_id: int
     id: int | None = field(default=None)
+    consider_in_tithe: bool = False
+    consider_in_offering: bool = False
 
 
 @dataclass(frozen=True)

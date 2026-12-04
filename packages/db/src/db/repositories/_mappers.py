@@ -84,6 +84,8 @@ def voucher_to_model(voucher: VoucherCard) -> models.VoucherCard:
         payment_method_id=voucher.payment_method_id,
         owner_person_id=voucher.owner_person_id,
         nickname=voucher.nickname,
+        consider_in_tithe=voucher.consider_in_tithe,
+        consider_in_offering=voucher.consider_in_offering,
     )
 
 
@@ -93,6 +95,8 @@ def model_to_voucher(model: models.VoucherCard) -> VoucherCard:
         payment_method_id=model.payment_method_id,
         owner_person_id=model.owner_person_id,
         nickname=model.nickname,
+        consider_in_tithe=model.consider_in_tithe,
+        consider_in_offering=model.consider_in_offering,
     )
 
 

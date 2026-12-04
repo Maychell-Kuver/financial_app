@@ -208,3 +208,51 @@ def test_boundary_days_are_accepted(session: Session, owner_id: int, day: int) -
     saved = RechargeTermRepository(session).upsert(_term(voucher.id, day=day))
 
     assert saved.recharge_day == day
+
+
+# --- consider_in_tithe / consider_in_offering -------------------------------
+
+
+def _voucher_with_flags(
+    session: Session, owner_id: int, tithe: bool, offering: bool
+) -> VoucherCard:
+    method_id = PaymentMethodRepository(session).add(name="Flags", type="voucher")
+    return VoucherCardRepository(session).add(
+        VoucherCard(
+            payment_method_id=method_id,
+            nickname="Flags",
+            owner_person_id=owner_id,
+            consider_in_tithe=tithe,
+            consider_in_offering=offering,
+        )
+    )
+
+
+@pytest.mark.parametrize(("tithe", "offering"), [(False, False), (True, False),
+                                                 (False, True), (True, True)])
+def test_pay_flags_round_trip_through_add_get_and_list_all(
+    session: Session, owner_id: int, tithe: bool, offering: bool
+) -> None:
+    saved = _voucher_with_flags(session, owner_id, tithe, offering)
+    repo = VoucherCardRepository(session)
+
+    assert (saved.consider_in_tithe, saved.consider_in_offering) == (tithe, offering)
+    assert repo.get(saved.id) == saved
+    assert repo.list_all() == [saved]
+
+
+def test_pay_flags_default_to_false_when_not_given(session: Session, owner_id: int) -> None:
+    saved = _new_voucher(session, owner_id)
+
+    assert (saved.consider_in_tithe, saved.consider_in_offering) == (False, False)
+
+
+def test_update_changes_the_pay_flags(session: Session, owner_id: int) -> None:
+    saved = _voucher_with_flags(session, owner_id, False, False)
+
+    updated = VoucherCardRepository(session).update(
+        VoucherCard(saved.payment_method_id, saved.nickname, owner_id, saved.id, True, True)
+    )
+
+    assert (updated.consider_in_tithe, updated.consider_in_offering) == (True, True)
+    assert VoucherCardRepository(session).get(saved.id) == updated

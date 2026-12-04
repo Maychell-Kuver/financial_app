@@ -64,7 +64,13 @@ class ReferenceDataViewModel:
     def _active_refs(self, person_type: PersonType) -> list[PersonRef]:
         """Return active people of one type as PersonRef DTOs."""
         people = PersonRepository(self._session).list_active_by_type(person_type)
-        return [PersonRef(id=p.id, name=p.name) for p in people if p.id is not None]
+        return [
+            PersonRef(
+                id=p.id, name=p.name, is_tither=p.is_tither, is_offerer=p.is_offerer
+            )
+            for p in people
+            if p.id is not None
+        ]
 
     def categories(self) -> list[CategoryRef]:
         """Return every category as a CategoryRef carrying requires_debtor."""

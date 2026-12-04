@@ -6,6 +6,7 @@ change applies: fix the term in force, or start a new term from a month.
 """
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -61,6 +62,7 @@ class VoucherFormDialog(QDialog):
         self.valid_from_label = QLabel("Válido desde (MM/AAAA)")
         self.valid_from_edit = QLineEdit(self._viewmodel.default_valid_from())
         self.mode_combo = self._build_mode_combo()
+        self._build_pay_flag_checks()
         self.error_label = QLabel("")
         self.button_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -73,7 +75,11 @@ class VoucherFormDialog(QDialog):
     def _build_owner_combo(self) -> QComboBox:
         """List the active members; keep an inactive current owner selectable."""
         combo = QComboBox()
-        for owner in self._viewmodel.list_owners():
+        owners = self._viewmodel.list_owners()
+        # (is_tither, is_offerer) per owner id; an owner kept only because the
+        # Vale already belongs to them (inactive) is absent, so no question shows.
+        self._owner_roles = {o.id: (o.is_tither, o.is_offerer) for o in owners}
+        for owner in owners:
             combo.addItem(owner.name, owner.id)
         voucher = self._voucher
         if voucher is not None and combo.findData(voucher.owner_id) < 0:
@@ -89,6 +95,33 @@ class VoucherFormDialog(QDialog):
             combo.addItem(label, code)
         combo.currentIndexChanged.connect(self._update_valid_from_visibility)
         return combo
+
+    def _build_pay_flag_checks(self) -> None:
+        """Create the tithe/offering questions: checked for a new Vale, else as saved."""
+        voucher = self._voucher
+        self.consider_tithe_check = QCheckBox("Considerar no dízimo")
+        self.consider_offering_check = QCheckBox("Considerar na oferta")
+        self.consider_tithe_check.setChecked(voucher is None or voucher.consider_in_tithe)
+        self.consider_offering_check.setChecked(
+            voucher is None or voucher.consider_in_offering
+        )
+        self.owner_combo.currentIndexChanged.connect(self._update_pay_flag_visibility)
+
+    def _update_pay_flag_visibility(self) -> None:
+        """Show each question only when the selected owner has the matching role.
+
+        For a new Vale a question that appears is checked, like the initial state.
+        """
+        is_tither, is_offerer = self._owner_roles.get(
+            self.owner_combo.currentData(), (False, False)
+        )
+        for check, visible in (
+            (self.consider_tithe_check, is_tither),
+            (self.consider_offering_check, is_offerer),
+        ):
+            if visible and check.isHidden() and self._voucher is None:
+                check.setChecked(True)
+            check.setVisible(visible)
 
     def _prefill(self, voucher: VoucherRow | None) -> None:
         """Show the Vale's current values when editing."""
@@ -114,9 +147,13 @@ class VoucherFormDialog(QDialog):
         form.addRow(self.valid_from_label, self.valid_from_edit)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
+        # Outside the QFormLayout so its label rows stay exactly the field labels.
+        layout.addWidget(self.consider_tithe_check)
+        layout.addWidget(self.consider_offering_check)
         layout.addWidget(self.error_label)
         layout.addWidget(self.button_box)
         self._update_valid_from_visibility()
+        self._update_pay_flag_visibility()
 
     def _update_valid_from_visibility(self) -> None:
         """Edit mode asks for the start month only when a new term is created."""
@@ -133,7 +170,14 @@ class VoucherFormDialog(QDialog):
             amount=self.amount_edit.text(),
             recharge_day=self.recharge_day_edit.text(),
             valid_from=self.valid_from_edit.text(),
+            consider_in_tithe=self._is_answered_yes(self.consider_tithe_check),
+            consider_in_offering=self._is_answered_yes(self.consider_offering_check),
         )
+
+    @staticmethod
+    def _is_answered_yes(check: QCheckBox) -> bool:
+        """A hidden question counts as "no", whatever its leftover state."""
+        return check.isChecked() and not check.isHidden()
 
     def _submit(self, values: VoucherFormValues) -> VoucherOperationResult:
         """Ask the viewmodel to create or update, depending on the mode."""

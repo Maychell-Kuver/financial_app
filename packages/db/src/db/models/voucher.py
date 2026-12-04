@@ -5,7 +5,15 @@
 force from a year/month onwards; there is one row per change, never one per month.
 """
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db.base import Base
@@ -22,6 +30,12 @@ class VoucherCard(Base):
         ForeignKey("person.id"), nullable=False
     )
     nickname: Mapped[str] = mapped_column(String, nullable=False)
+    consider_in_tithe: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    consider_in_offering: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
 
 class RechargeTerm(Base):

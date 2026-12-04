@@ -48,3 +48,20 @@ def test_recharge_term_is_immutable() -> None:
 
     with pytest.raises(FrozenInstanceError):
         term.amount_centavos = 1  # type: ignore[misc]
+
+
+# --- consider_in_tithe / consider_in_offering (Vale counted in tithe/offering) ---
+
+
+def test_voucher_card_pay_flags_default_to_false() -> None:
+    voucher = VoucherCard(payment_method_id=4, nickname="Alelo", owner_person_id=2)
+
+    assert voucher.consider_in_tithe is False
+    assert voucher.consider_in_offering is False
+
+
+def test_voucher_card_accepts_pay_flags_after_id() -> None:
+    voucher = VoucherCard(4, "Alelo", 2, 9, True, False)
+
+    assert voucher.id == 9
+    assert (voucher.consider_in_tithe, voucher.consider_in_offering) == (True, False)

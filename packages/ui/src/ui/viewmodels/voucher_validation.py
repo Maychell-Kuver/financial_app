@@ -39,6 +39,9 @@ class ValidatedVoucher:
     recharge_day: int
     valid_from_year: int
     valid_from_month: int
+    # What the user asked for; the viewmodel narrows it to the owner's roles.
+    consider_in_tithe: bool = False
+    consider_in_offering: bool = False
 
 
 def parse_valid_from(raw: str) -> tuple[int, int] | None:
@@ -134,4 +137,8 @@ def validate_voucher_form(
     assert amount is not None and day is not None and period is not None
     assert form.owner_id is not None  # guaranteed by _collect_errors
     year, month = period
-    return ValidatedVoucher(form.nickname.strip(), form.owner_id, amount, day, year, month), ()
+    voucher = ValidatedVoucher(
+        form.nickname.strip(), form.owner_id, amount, day, year, month,
+        form.consider_in_tithe, form.consider_in_offering,
+    )
+    return voucher, ()

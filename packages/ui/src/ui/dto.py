@@ -20,13 +20,18 @@ from core.domain import PersonType
 class PersonRef:
     """A selectable person for the form dropdowns.
 
+    ``is_tither`` / ``is_offerer`` are filled for owners (they drive which Vale
+    questions the form shows); other lists leave them False.
+
     Example:
         >>> PersonRef(id=1, name="Alice")
-        PersonRef(id=1, name='Alice')
+        PersonRef(id=1, name='Alice', is_tither=False, is_offerer=False)
     """
 
     id: int
     name: str
+    is_tither: bool = False
+    is_offerer: bool = False
 
 
 @dataclass(frozen=True)
@@ -367,6 +372,8 @@ class VoucherRow:
     owner_name: str
     amount_centavos: int | None
     recharge_day: int | None
+    consider_in_tithe: bool = False
+    consider_in_offering: bool = False
 
 
 @dataclass(frozen=True)
@@ -386,6 +393,8 @@ class VoucherFormValues:
     amount: str
     recharge_day: str
     valid_from: str
+    consider_in_tithe: bool = False
+    consider_in_offering: bool = False
 
 
 @dataclass(frozen=True)

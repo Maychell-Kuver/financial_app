@@ -54,7 +54,9 @@ class VoucherCardRepository:
         return [model_to_voucher(m) for m in models]
 
     def update(self, voucher: VoucherCard) -> VoucherCard:
-        """Update nickname and owner; id and payment_method_id never change.
+        """Update nickname, owner and the tithe/offering flags.
+
+        ``id`` and ``payment_method_id`` never change.
 
         Raises:
             RecordNotFoundError: voucher.id is None or does not exist.
@@ -62,6 +64,8 @@ class VoucherCardRepository:
         model = self._require_model(voucher.id)
         model.nickname = voucher.nickname
         model.owner_person_id = voucher.owner_person_id
+        model.consider_in_tithe = voucher.consider_in_tithe
+        model.consider_in_offering = voucher.consider_in_offering
         self._session.flush()
         return model_to_voucher(model)
 

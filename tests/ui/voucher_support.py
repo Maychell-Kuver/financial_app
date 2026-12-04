@@ -66,13 +66,25 @@ def reset_voucher_tables(session_factory: SessionFactory) -> None:
             session.execute(text(f"DELETE FROM {table}"))  # noqa: S608
 
 
+def _pay_flag_kwargs(tithe: bool, offering: bool) -> dict[str, bool]:
+    """Only the flags set to True, so seeds without flags never touch the new fields."""
+    flags = {"consider_in_tithe": tithe, "consider_in_offering": offering}
+    return {name: value for name, value in flags.items() if value}
+
+
 def seed_voucher(
     session_factory: SessionFactory,
     nickname: str,
     owner_id: int,
     terms: tuple[Term, ...] = DEFAULT_TERMS,
+    consider_in_tithe: bool = False,
+    consider_in_offering: bool = False,
 ):
-    """Insert payment_method (type 'voucher') + voucher + terms; return the voucher."""
+    """Insert payment_method (type 'voucher') + voucher + terms; return the voucher.
+
+    The two ``consider_*`` flags are stored as given (default False), so tests
+    can seed a Vale that is already counted in the owner's tithe/offering.
+    """
     from core.domain import RechargeTerm, VoucherCard
     from db.repositories import (
         PaymentMethodRepository,
@@ -83,7 +95,12 @@ def seed_voucher(
     with unit_of_work(session_factory) as session:
         method_id = PaymentMethodRepository(session).add(name=nickname, type="voucher")
         voucher = VoucherCardRepository(session).add(
-            VoucherCard(payment_method_id=method_id, nickname=nickname, owner_person_id=owner_id)
+            VoucherCard(
+                payment_method_id=method_id,
+                nickname=nickname,
+                owner_person_id=owner_id,
+                **_pay_flag_kwargs(consider_in_tithe, consider_in_offering),
+            )
         )
         for year, month, amount, day in terms:
             RechargeTermRepository(session).upsert(
