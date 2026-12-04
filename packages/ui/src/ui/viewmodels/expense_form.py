@@ -13,7 +13,8 @@ from datetime import date
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import Card, Expense, Installment
+from core.domain import Card, Expense, Installment, Payment
+from core.services.auto_payment import is_auto_paid
 from core.services.due_date import (
     calculate_credit_schedule,
     due_date_for_boleto,
@@ -21,7 +22,11 @@ from core.services.due_date import (
 )
 from core.services.expense_split import split_expense
 
-from db.repositories import ExpenseRepository, InstallmentRepository
+from db.repositories import (
+    ExpenseRepository,
+    InstallmentRepository,
+    PaymentRepository,
+)
 
 from ui.dto import (
     CardRef,
@@ -386,20 +391,54 @@ def _draft_to_expense(draft: ExpenseDraft) -> Expense:
     )
 
 
+def _register_auto_payment(
+    session: Session,
+    draft: ExpenseDraft,
+    installment: Installment,
+    line: InstallmentPreviewLine,
+) -> None:
+    """Pay the installment in full when its payment method settles immediately.
+
+    The payment date is the purchase date, or the installment due date when the
+    expense has none. The decision lives in ``core.services.auto_payment``.
+    """
+    paid = is_auto_paid(
+        draft.payment_method_type,
+        draft.modality,
+        draft.total_installments,
+        (line.reference_month, line.reference_year),
+        (draft.ref_month, draft.ref_year),
+    )
+    if not paid:
+        return
+    PaymentRepository(session).add(
+        Payment(
+            installment_id=installment.id,
+            date=draft.purchase_date or line.due_date,
+            amount=installment.amount,
+        )
+    )
+
+
 def _persist_installments(
-    session: Session, expense_id: int, preview: InstallmentPreview
+    session: Session,
+    expense_id: int,
+    preview: InstallmentPreview,
+    draft: ExpenseDraft,
 ) -> None:
     """Insert one Installment per non-existing preview line (Req 7.1).
 
     Lines flagged ``is_existing`` are installments already paid before the
     expense was registered; they keep their plan numbers (no renumbering, Req 7.2)
-    but are not persisted. Shared by the single and split paths.
+    but are not persisted. Immediate-payment methods also get their Payment
+    (see ``_register_auto_payment``). Shared by the single and split paths;
+    ``draft`` carries the payment method, modality and reference month.
     """
     inst_repo = InstallmentRepository(session)
     for line in preview.lines:
         if line.is_existing:
             continue
-        inst_repo.add(
+        saved = inst_repo.add(
             Installment(
                 expense_id=expense_id,
                 number=line.number,
@@ -409,6 +448,7 @@ def _persist_installments(
                 reference_year=line.reference_year,
             )
         )
+        _register_auto_payment(session, draft, saved, line)
 
 
 def _draft_for_part(draft: ExpenseDraft, part: Expense) -> ExpenseDraft:
@@ -517,7 +557,7 @@ class ExpenseFormViewModel:
         with unit_of_work(self._session_factory) as session:
             saved = ExpenseRepository(session).add(_draft_to_expense(draft))
             expense_id = saved.id
-            _persist_installments(session, expense_id, preview)
+            _persist_installments(session, expense_id, preview, draft)
         return SaveResult(ok=True, expense_id=expense_id)
 
     def _save_split(self, draft: ExpenseDraft) -> SaveResult:
@@ -543,7 +583,9 @@ class ExpenseFormViewModel:
         for index, part in enumerate(parts):
             saved = ExpenseRepository(session).add(part)
             part_preview = self.build_preview(_draft_for_part(draft, part), draft.card)
-            _persist_installments(session, saved.id, part_preview)
+            _persist_installments(
+                session, saved.id, part_preview, _draft_for_part(draft, part)
+            )
             if index == 0:
                 owner_id = saved.id
         return owner_id
