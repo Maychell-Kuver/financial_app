@@ -87,6 +87,21 @@ class ExpenseRepository:
         )
         return {row.id: model_to_expense(row) for row in rows}
 
+    def list_by_group_id(self, group_id: int) -> list[Expense]:
+        """Return the parts of one rateio (same ``group_id``), ordered by id.
+
+        Example:
+            >>> [e.debtor_id for e in ExpenseRepository(session).list_by_group_id(42)]
+            [None, 2, 3]
+        """
+        rows = (
+            self._session.query(ExpenseModel)
+            .filter(ExpenseModel.group_id == group_id)
+            .order_by(ExpenseModel.id)
+            .all()
+        )
+        return [model_to_expense(row) for row in rows]
+
     def count_by_payment_method(self, payment_method_id: int) -> int:
         """Return how many expenses are linked to a payment method.
 

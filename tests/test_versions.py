@@ -35,16 +35,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # anchoring the schedule, earlier installments saved as paid and the compact preview,
 # plus a MINOR bump of ui for the per-debtor month report (total / paid / open),
 # plus a PATCH bump of ui so the donut counts debtor parts by their open amount only,
-# plus a PATCH bump of core so the credit competence is the first due month minus one.
+# plus a PATCH bump of core so the credit competence is the first due month minus one,
+# plus a MINOR bump of core/db/ui/desktop for the rateio (shared bill) feature.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.10.1",
-    "packages/db/pyproject.toml": "0.13.0",
-    "packages/ui/pyproject.toml": "0.24.1",
-    "apps/desktop/pyproject.toml": "0.10.1",
+    "packages/core/pyproject.toml": "0.11.0",
+    "packages/db/pyproject.toml": "0.14.0",
+    "packages/ui/pyproject.toml": "0.25.0",
+    "apps/desktop/pyproject.toml": "0.11.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.10.1"
+DESKTOP_EXPECTED_VERSION = "0.11.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

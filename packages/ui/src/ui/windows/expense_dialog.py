@@ -26,6 +26,7 @@ from ui.viewmodels.expense_form import (
     compute_visibility,
     render_preview_text,
 )
+from ui.viewmodels.rateio_preview import participant_names, render_rateio_preview
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.windows import edit_prompts
 from ui.windows._expense_dialog_build import (
@@ -33,6 +34,7 @@ from ui.windows._expense_dialog_build import (
     DialogReferences,
     build_form,
 )
+from ui.windows._expense_dialog_rateio import debtor_names_of, refresh_participants
 from ui.windows._expense_dialog_edit import (
     build_edit_draft,
     lock_plan_fields,
@@ -78,13 +80,15 @@ class ExpenseDialog(QDialog):
         confirm_all: Callable[[int], bool] | None = None,
         ask_scope: Callable[[], EditScope | None] | None = None,
         notify_skipped: Callable[[list[int]], None] | None = None,
+        confirm_group: Callable[[int], bool] | None = None,
     ) -> None:
         """Build the form from the loaded references and wire the signals.
 
         With ``installment_id`` the dialog edits that installment's expense
-        instead of creating one. ``confirm_all``, ``ask_scope`` and
-        ``notify_skipped`` replace the edit's message boxes (tests inject them
-        so no modal opens); they default to the ``edit_prompts`` boxes.
+        instead of creating one. ``confirm_all``, ``ask_scope``,
+        ``notify_skipped`` and ``confirm_group`` (the rateio warning, given the
+        number of parts) replace the edit's message boxes (tests inject them so
+        no modal opens); they default to the ``edit_prompts`` boxes.
         """
         super().__init__(parent)
         self._session_factory = session_factory
@@ -95,6 +99,7 @@ class ExpenseDialog(QDialog):
         self._confirm_all = confirm_all or self._default_confirm_all
         self._ask_scope = ask_scope or self._default_ask_scope
         self._notify_skipped = notify_skipped or self._default_notify_skipped
+        self._confirm_group = confirm_group or self._default_confirm_group
         build_form(self, self._references)
         if installment_id is not None:
             self._enter_edit_mode(installment_id)
@@ -112,6 +117,9 @@ class ExpenseDialog(QDialog):
 
     def _default_confirm_all(self, total_installments: int) -> bool:
         return edit_prompts.confirm_apply_to_all(self, total_installments)
+
+    def _default_confirm_group(self, parts: int) -> bool:
+        return edit_prompts.confirm_apply_to_group(self, parts)
 
     def _default_ask_scope(self) -> EditScope | None:
         return edit_prompts.ask_edit_scope(self)
@@ -133,12 +141,20 @@ class ExpenseDialog(QDialog):
         self.modality_combo.currentIndexChanged.connect(self.refresh_preview)
         self.recurring_combo.currentIndexChanged.connect(self._on_fields_changed)
         self.recurrence_months_spin.valueChanged.connect(self.refresh_preview)
+        self.split_check.toggled.connect(self._on_fields_changed)
+        self.split_list.itemChanged.connect(self.refresh_preview)
+        self.person_combo.currentIndexChanged.connect(self._on_owner_changed)
         self.button_box.accepted.connect(self.on_accept)
         self.button_box.rejected.connect(self.reject)
 
     def _on_fields_changed(self) -> None:
         """A payment-method change affects both visibility and the preview."""
         self.refresh_visibility()
+        self.refresh_preview()
+
+    def _on_owner_changed(self) -> None:
+        """A new owner changes who heads the rateio participant list."""
+        refresh_participants(self, self._references)
         self.refresh_preview()
 
     def _on_installments_changed(self, total_installments: int) -> None:
@@ -189,8 +205,10 @@ class ExpenseDialog(QDialog):
             self._category_requires_debtor(),
             self.installments_spin.value(),
             recurring=bool(self.recurring_combo.currentData()),
+            editing=self._edit_target is not None,
         )
         form = self.form_layout
+        split_on = self._apply_split_visibility(visibility.show_split)
         form.setRowVisible(self.installments_spin, visibility.show_installments)
         form.setRowVisible(
             self.current_installment_spin, visibility.show_current_installment
@@ -202,9 +220,26 @@ class ExpenseDialog(QDialog):
         self.value_type_combo.setVisible(visibility.show_value_type)
         self.modality_label.setVisible(visibility.show_modality)
         self.modality_combo.setVisible(visibility.show_modality)
-        self.debtor_label.setVisible(visibility.show_debtor)
-        self.debtor_combo.setVisible(visibility.show_debtor)
+        # A rateio carries its debtors in the participant list, not in this combo.
+        show_debtor = visibility.show_debtor and not split_on
+        self.debtor_label.setVisible(show_debtor)
+        self.debtor_combo.setVisible(show_debtor)
         self._apply_installment_lock(visibility.lock_installments)
+
+    def _apply_split_visibility(self, allowed: bool) -> bool:
+        """Show the Rateio rows; return whether a rateio is active.
+
+        When it is not allowed (recurring purchase, edit mode) the checkbox is
+        cleared silently so a hidden, stale rateio never reaches the draft.
+        """
+        if not allowed and self.split_check.isChecked():
+            self.split_check.blockSignals(True)
+            self.split_check.setChecked(False)
+            self.split_check.blockSignals(False)
+        active = allowed and self.split_check.isChecked()
+        self.form_layout.setRowVisible(self.split_check, allowed)
+        self.form_layout.setRowVisible(self.split_list, active)
+        return active
 
     def _apply_installment_lock(self, locked: bool) -> None:
         """Fix the installments at 1 for a Vale; restore the full range otherwise."""
@@ -230,8 +265,18 @@ class ExpenseDialog(QDialog):
             summary = self._viewmodel.build_recurrence_summary(draft, draft.card)
             self.preview_label.setText(summary)
             return
+        if draft.split:
+            self.preview_label.setText(self._rateio_preview_text(draft))
+            return
         preview = self._viewmodel.build_preview(draft, draft.card)
         self.preview_label.setText(render_preview_text(preview))
+
+    def _rateio_preview_text(self, draft: ExpenseDraft) -> str:
+        """Shares per person plus the first part's installment plan."""
+        names = participant_names(
+            draft, self.person_combo.currentText(), debtor_names_of(self)
+        )
+        return render_rateio_preview(draft, names, draft.card, self._viewmodel)
 
     def on_accept(self) -> None:
         """Validate and save the draft; show errors instead of crashing.
@@ -281,16 +326,25 @@ class ExpenseDialog(QDialog):
         self._handle_edit_result(result)
 
     def _scope_for(self, target: EditTarget, draft: ExpenseDraft) -> EditScope | None:
-        """Ask what a plan edit needs; None means the user cancelled."""
-        if not target.is_plan:
-            return "only_this"
+        """Ask what the edit needs; None means the user cancelled.
+
+        Expense-field changes of a rateio part reach every part, so they ask the
+        group confirmation (even for a unique payment) instead of the plan one.
+        """
         changes = self._edit_viewmodel.classify(target, draft)
-        total = target.expense.total_installments
-        if changes.expense_fields and not self._confirm_all(total):
+        if changes.expense_fields and not self._confirmed_expense_fields(target):
             return None
-        if changes.installment_fields:
+        if target.is_plan and changes.installment_fields:
             return self._ask_scope()
         return "only_this"
+
+    def _confirmed_expense_fields(self, target: EditTarget) -> bool:
+        """Ask the warning that fits the target; no warning means 'proceed'."""
+        if target.group_size > 1:
+            return self._confirm_group(target.group_size)
+        if target.is_plan:
+            return self._confirm_all(target.expense.total_installments)
+        return True
 
     def _handle_edit_result(self, result: EditResult) -> None:
         """Accept after an edit (warning about protected installments) or show errors."""

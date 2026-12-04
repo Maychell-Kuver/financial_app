@@ -1,8 +1,8 @@
 """Equal-split service for shared Expense objects.
 
-Splits a single `Expense` into N+1 sibling parts (one owner + N debtors),
-assigns each part a common `group_id`, and preserves all shared fields from
-the base expense.
+Splits a single `Expense` into N+1 sibling parts (one owner + N debtors; the
+owner's part is optional), assigns each part a common `group_id`, and preserves
+all shared fields from the base expense.
 """
 
 import uuid
@@ -91,66 +91,69 @@ def _validate_split_args(debtor_ids: list[int], total_amount: int) -> None:
         )
 
 
+def _participant_debtor_ids(
+    debtor_ids: list[int], include_owner: bool
+) -> list[int | None]:
+    """Debtor id of each part in output order; None is the owner's own part."""
+    if include_owner:
+        return [None, *debtor_ids]
+    return list(debtor_ids)
+
+
 def split_expense(
     base_expense: Expense,
     debtor_ids: list[int],
     total_amount: int,
+    include_owner: bool = True,
 ) -> list[Expense]:
-    """Split an expense equally among the owner and N debtors.
+    """Split an expense equally among the owner (optional) and N debtors.
 
-    Divides `total_amount` into `N + 1` parts where N = len(debtor_ids).
-    Integer remainder (total_amount % (N + 1)) goes to the first part
-    (the owner, debtor_id=None) so the parts always sum exactly to
-    `total_amount`.
+    Divides `total_amount` into `N + 1` parts (`N` when `include_owner` is
+    False) where N = len(debtor_ids). The integer remainder goes to the first
+    part (the owner's, or the first debtor's when the owner is left out) so the
+    parts always sum exactly to `total_amount`.
 
     Args:
         base_expense: Template expense whose shared fields are copied.
         debtor_ids: IDs of the people sharing the cost (at least one).
         total_amount: Total amount in centavos to split (must be > 0).
+        include_owner: When False the owner has no part (rateio among debtors
+            only); `person_id` stays the owner on every part.
 
     Returns:
-        A list of N + 1 Expense objects.  Index 0 is the owner's part
-        (debtor_id=None); indices 1..N correspond to debtor_ids in order.
+        With the owner: N + 1 Expense objects, index 0 the owner's part
+        (debtor_id=None) and 1..N the debtors in order. Without the owner:
+        N Expense objects, one per debtor in order.
 
     Raises:
         ValueError: If debtor_ids is empty or total_amount <= 0.
 
     Example:
         >>> parts = split_expense(base, debtor_ids=[2], total_amount=50000)
-        >>> len(parts)
-        2
         >>> parts[0].total_amount, parts[0].debtor_id
         (25000, None)
         >>> parts[1].total_amount, parts[1].debtor_id
         (25000, 2)
+        >>> only = split_expense(base, [2, 3], 9000, include_owner=False)
+        >>> [p.debtor_id for p in only]
+        [2, 3]
     """
     _validate_split_args(debtor_ids, total_amount)
 
-    n_debtors = len(debtor_ids)
-    total_parts = n_debtors + 1
-    base_amount = total_amount // total_parts
-    remainder = total_amount % total_parts
+    part_debtors = _participant_debtor_ids(debtor_ids, include_owner)
+    base_amount, remainder = divmod(total_amount, len(part_debtors))
     group_id = _generate_group_id()
 
-    # Owner gets base_amount + remainder to preserve the sum invariant.
-    owner_part = _build_expense_part(
-        base=base_expense,
-        debtor_id=None,
-        amount=base_amount + remainder,
-        group_id=group_id,
-    )
-
-    debtor_parts = [
+    # The first part absorbs the remainder to preserve the sum invariant.
+    return [
         _build_expense_part(
             base=base_expense,
-            debtor_id=did,
-            amount=base_amount,
+            debtor_id=debtor_id,
+            amount=base_amount + (remainder if index == 0 else 0),
             group_id=group_id,
         )
-        for did in debtor_ids
+        for index, debtor_id in enumerate(part_debtors)
     ]
-
-    return [owner_part, *debtor_parts]
 
 
 def _validate_unequal_parts(

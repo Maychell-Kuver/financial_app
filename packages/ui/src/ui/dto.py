@@ -88,6 +88,8 @@ class FieldVisibility:
     show_installments: bool = True
     show_current_installment: bool = True
     show_recurrence_months: bool = False
+    # The "Rateio" checkbox: hidden for a recurring purchase and while editing.
+    show_split: bool = True
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,9 @@ class ExpenseDraft:
     current_installment: int = 1
     # Monthly occurrences of a recurring purchase; 0 means not recurring.
     recurrence_months: int = 0
+    # Rateio only: whether the owner (person_id) also holds a part. False splits
+    # the bill among the debtors alone.
+    split_include_owner: bool = True
 
 
 @dataclass

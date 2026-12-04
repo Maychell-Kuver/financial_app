@@ -23,6 +23,13 @@ from ui.viewmodels.expense_recurrence import (
     MAX_RECURRENCE_MONTHS,
     MIN_RECURRENCE_MONTHS,
 )
+from ui.windows._expense_dialog_rateio import (
+    add_rateio_rows,
+    RateioFields,
+    attach_rateio_widgets,
+    rateio_fields_of,
+    refresh_participants,
+)
 
 from PySide6.QtWidgets import (
     QComboBox,
@@ -162,6 +169,7 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     dialog.debtor_combo = _build_debtor_combo(dialog, refs)
     dialog.modality_label = QLabel("Modalidade", dialog)
     dialog.debtor_label = QLabel("Devedor", dialog)
+    attach_rateio_widgets(dialog)
     dialog.preview_label = QLabel("", dialog)
     dialog.error_label = QLabel("", dialog)
     dialog.button_box = QDialogButtonBox(
@@ -188,6 +196,7 @@ def _lay_out_form(dialog: "ExpenseDialog") -> None:
     form.addRow(dialog.debtor_label, dialog.debtor_combo)
     form.addRow("Data de compra", dialog.purchase_date_edit)
     form.addRow("Data de vencimento", dialog.due_date_edit)
+    add_rateio_rows(form, dialog)
 
     layout = QVBoxLayout(dialog)
     layout.addLayout(form)
@@ -200,6 +209,7 @@ def build_form(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     """Create every form widget and lay them out inside the dialog."""
     _attach_widgets(dialog, refs)
     _lay_out_form(dialog)
+    refresh_participants(dialog, refs)
 
 
 def _parse_optional_date(text: str) -> date | None:
@@ -257,6 +267,7 @@ def draft_from_dialog(
     reference = purchase_date or user_due_date or date.today()
     requires_debtor = _requires_debtor(dialog, refs)
     recurrence_months = _recurrence_months_of(dialog)
+    rateio = _rateio_of(dialog, recurrence_months)
     # Recurring months are each 1/1, whatever the (hidden) installments spin says.
     total_installments = 1 if recurrence_months else dialog.installments_spin.value()
     value_type = _value_type_of(dialog, total_installments)
@@ -273,14 +284,22 @@ def draft_from_dialog(
         purchase_date=purchase_date,
         user_due_date=user_due_date,
         modality=_modality_of(dialog, method.type),
-        debtor_id=_debtor_of(dialog, requires_debtor),
-        split=False,
-        split_debtor_ids=[],
+        debtor_id=None if rateio.split else _debtor_of(dialog, requires_debtor),
+        split=rateio.split,
+        split_debtor_ids=rateio.debtor_ids,
+        split_include_owner=rateio.include_owner,
         card=card,
         value_type=value_type,
         current_installment=1 if recurrence_months else _current_installment_of(dialog),
         recurrence_months=recurrence_months,
     )
+
+
+def _rateio_of(dialog: "ExpenseDialog", recurrence_months: int) -> RateioFields:
+    """Rateio fields, ignored for a recurring purchase (it never splits)."""
+    if recurrence_months:
+        return RateioFields(False, [], True)
+    return rateio_fields_of(dialog)
 
 
 def _recurrence_months_of(dialog: "ExpenseDialog") -> int:

@@ -39,6 +39,7 @@ from ui.dto import (
 from ui.formatting import centavos_to_reais_str, date_to_br
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_people_check import check_people
+from ui.viewmodels.expense_rateio import check_minimum_participants
 from ui.viewmodels.expense_recurrence import (
     MAX_RECURRENCE_MONTHS,
     MIN_RECURRENCE_MONTHS,
@@ -81,6 +82,7 @@ def compute_visibility(
     category_requires_debtor: bool,
     total_installments: int = 1,
     recurring: bool = False,
+    editing: bool = False,
 ) -> FieldVisibility:
     """Decide which optional form fields the view reveals for a selection.
 
@@ -100,6 +102,9 @@ def compute_visibility(
     hide the installment rows (count, current installment, value type); only a
     recurring purchase shows the months field.
 
+    The "Rateio" checkbox hides for a recurring purchase (each month would need
+    its own split) and while editing (an edit never reshapes the group).
+
     Example:
         >>> compute_visibility("card", True)
         FieldVisibility(show_modality=True, show_debtor=True, show_value_type=False, lock_installments=False)
@@ -117,6 +122,7 @@ def compute_visibility(
         show_installments=not no_plan,
         show_current_installment=not no_plan,
         show_recurrence_months=recurring,
+        show_split=not (recurring or editing),
     )
 
 
@@ -442,6 +448,7 @@ _VALIDATION_RULES = (
     _check_voucher_purchase_date,
     _check_voucher_installments,
     _check_split,
+    check_minimum_participants,
 )
 
 
@@ -710,13 +717,19 @@ class ExpenseFormViewModel:
         """Persist a split draft as N+1 sibling Expenses in one transaction.
 
         Delegates the money split to ``core.services.expense_split`` (owner at
-        index 0, remainder on the owner), then persists every sibling with its
-        own installment preview inside a single unit of work (Requirements 7.3,
-        7.4 and 6.4). Returns the owner part's id on success.
+        index 0 unless ``draft.split_include_owner`` is False; remainder on the
+        first part), then persists every sibling with its own installment
+        preview inside a single unit of work (Requirements 7.3, 7.4 and 6.4).
+        Returns the first part's id on success.
         """
         assert self._session_factory is not None  # guarded by save()
         base = _draft_to_expense(draft)
-        parts = split_expense(base, draft.split_debtor_ids, draft.total_amount)
+        parts = split_expense(
+            base,
+            draft.split_debtor_ids,
+            draft.total_amount,
+            include_owner=draft.split_include_owner,
+        )
         with unit_of_work(self._session_factory) as session:
             owner_id = self._persist_parts(session, draft, parts)
         return SaveResult(ok=True, expense_id=owner_id)
@@ -724,8 +737,12 @@ class ExpenseFormViewModel:
     def _persist_parts(
         self, session: Session, draft: ExpenseDraft, parts: list[Expense]
     ) -> int:
-        """Insert every sibling part with its installments; return the owner id."""
-        owner_id = 0
+        """Insert every sibling part with its installments; return the first id.
+
+        The first part is the owner's, or the first debtor's when the owner was
+        left out of the rateio.
+        """
+        first_id = 0
         for index, part in enumerate(parts):
             saved = ExpenseRepository(session).add(part)
             part_preview = self.build_preview(_draft_for_part(draft, part), draft.card)
@@ -733,8 +750,8 @@ class ExpenseFormViewModel:
                 session, saved.id, part_preview, _draft_for_part(draft, part)
             )
             if index == 0:
-                owner_id = saved.id
-        return owner_id
+                first_id = saved.id
+        return first_id
 
     def validate(self, draft: ExpenseDraft) -> list[str]:
         """Return readable pt-BR errors for a draft; an empty list means valid.

@@ -31,6 +31,27 @@ def confirm_apply_to_all(parent: QWidget, total_installments: int) -> bool:
     return box.clickedButton() is confirm
 
 
+def confirm_apply_to_group(parent: QWidget, parts: int) -> bool:
+    """Warn that expense-level changes reach every part of a rateio; True to proceed.
+
+    Example:
+        >>> confirm_apply_to_group(dialog, 3)  # True only on "Confirmar"
+    """
+    box = QMessageBox(parent)
+    box.setWindowTitle("Alterar o rateio")
+    box.setText(
+        f"Esta alteração vale para as {parts} partes deste rateio (de todas as"
+        " pessoas), inclusive as parcelas já pagas. Deseja continuar?"
+    )
+    confirm = box.addButton("Confirmar", QMessageBox.ButtonRole.AcceptRole)
+    cancel = box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(cancel)
+    box.setEscapeButton(cancel)
+    box.setFont(parent.font())
+    box.exec()
+    return box.clickedButton() is confirm
+
+
 def ask_edit_scope(parent: QWidget) -> EditScope | None:
     """Ask whether amount/due-date changes hit one installment or the following.
 

@@ -52,6 +52,8 @@ class EditTarget:
 
     expense: Expense
     installment: Installment
+    # Parts of the rateio the expense belongs to (itself included); 1 when alone.
+    group_size: int = 1
 
     @property
     def is_plan(self) -> bool:
@@ -186,7 +188,31 @@ def _load_target(session: Session, installment_id: int) -> EditTarget:
     expense = ExpenseRepository(session).get(installment.expense_id)
     if expense is None:
         raise RecordNotFoundError("expense", installment.expense_id)
-    return EditTarget(expense, installment)
+    return EditTarget(expense, installment, _group_size(session, expense))
+
+
+def _group_size(session: Session, expense: Expense) -> int:
+    """How many parts share the expense's rateio; 1 for an ungrouped expense."""
+    if expense.group_id is None:
+        return 1
+    return len(ExpenseRepository(session).list_by_group_id(expense.group_id))
+
+
+def _owner_clash_errors(
+    session: Session, target: EditTarget, draft: ExpenseDraft
+) -> list[str]:
+    """Reject a new owner who is already a debtor in another part of the rateio.
+
+    The owner is shared by every part, so the change would make that person owner
+    and debtor of the same bill (the rule ``check_people`` enforces on creation).
+    """
+    group_id = target.expense.group_id
+    if group_id is None or draft.person_id == target.expense.person_id:
+        return []
+    parts = ExpenseRepository(session).list_by_group_id(group_id)
+    if not any(part.debtor_id == draft.person_id for part in parts):
+        return []
+    return [f"Dono e devedor não podem ser a mesma pessoa: {draft.person_id}."]
 
 
 def _validation_errors(
@@ -202,6 +228,7 @@ def _validation_errors(
         )
     if _people_changed(target.expense, draft):
         errors.extend(check_people(session, draft))
+    errors.extend(_owner_clash_errors(session, target, draft))
     return errors
 
 
@@ -255,7 +282,88 @@ def _apply_edit(
     ExpenseRepository(session).update(expense)
     _write_changes(session, plan.changes)
     _resync_payments(session, target, draft, expense, installments, protected, plan)
+    _propagate_to_group(session, target, draft, expense, installments, plan)
     return EditResult(ok=True, skipped_numbers=list(plan.skipped_numbers))
+
+
+def _propagate_to_group(
+    session: Session,
+    target: EditTarget,
+    draft: ExpenseDraft,
+    edited: Expense,
+    installments: list[Installment],
+    plan: EditPlan,
+) -> None:
+    """Copy the shared fields and the moved due dates to the other rateio parts.
+
+    Debtor, amounts and totals stay individual: each part is one person's share.
+    Only due dates that actually moved are copied (matched by installment number),
+    so an amount-only edit never rewrites the other parts' dates.
+    """
+    group_id = target.expense.group_id
+    if group_id is None:
+        return
+    old_due = {i.number: i.due_date for i in installments}
+    moved = [c for c in plan.changes if c.due_date != old_due[c.number]]
+    for sibling in ExpenseRepository(session).list_by_group_id(group_id):
+        if sibling.id != edited.id:
+            _sync_sibling(session, sibling, draft, edited, moved)
+
+
+def _shared_fields_of(sibling: Expense, edited: Expense) -> Expense:
+    """The sibling carrying the edited expense's shared fields.
+
+    A unique payment's competence follows its installment, so it is shared too;
+    a plan keeps the competence it was created with.
+    """
+    unique = edited.total_installments == 1
+    return replace(
+        sibling,
+        name=edited.name,
+        person_id=edited.person_id,
+        category_id=edited.category_id,
+        payment_method_id=edited.payment_method_id,
+        modality=edited.modality,
+        purchase_date=edited.purchase_date,
+        ref_month=edited.ref_month if unique else sibling.ref_month,
+        ref_year=edited.ref_year if unique else sibling.ref_year,
+    )
+
+
+def _moved_due_dates(
+    installments: list[Installment],
+    moved: list[InstallmentChange],
+    protected: frozenset[int],
+) -> tuple[InstallmentChange, ...]:
+    """Sibling changes that move its unprotected installments to the new dates."""
+    by_number = {i.number: i for i in installments}
+    return tuple(
+        replace(change, installment_id=found.id or 0, amount=found.amount)
+        for change in moved
+        if (found := by_number.get(change.number)) is not None
+        and found.id not in protected
+    )
+
+
+def _sync_sibling(
+    session: Session,
+    sibling: Expense,
+    draft: ExpenseDraft,
+    edited: Expense,
+    moved: list[InstallmentChange],
+) -> None:
+    """Apply the shared edit to one sibling and re-register its automatic payments."""
+    updated = _shared_fields_of(sibling, edited)
+    ExpenseRepository(session).update(updated)
+    installments = InstallmentRepository(session).list_by_expense(sibling.id or 0)
+    if not installments:
+        return
+    sibling_target = EditTarget(sibling, installments[0])
+    protected = _protected_ids(session, sibling_target, installments)
+    changes = _moved_due_dates(installments, moved, protected)
+    _write_changes(session, changes)
+    plan = EditPlan(changes, (), updated.total_amount)
+    _resync_payments(session, sibling_target, draft, updated, installments, protected, plan)
 
 
 def _plan_for(

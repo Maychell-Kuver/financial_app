@@ -39,6 +39,14 @@ class FakeCombo:
 
 
 @dataclass
+class FakeCheck:
+    checked: bool = False
+
+    def isChecked(self) -> bool:
+        return self.checked
+
+
+@dataclass
 class FakeDialog:
     name_edit: FakeText
     amount_edit: FakeText
@@ -55,6 +63,8 @@ class FakeDialog:
     # Recurrence widgets (setup only): default is "not recurring".
     recurring_combo: FakeCombo = field(default_factory=lambda: FakeCombo(False))
     recurrence_months_spin: FakeSpin = field(default_factory=lambda: FakeSpin(12))
+    # Rateio checkbox (setup only): default is "no rateio".
+    split_check: FakeCheck = field(default_factory=FakeCheck)
 
 
 REFS = DialogReferences(
