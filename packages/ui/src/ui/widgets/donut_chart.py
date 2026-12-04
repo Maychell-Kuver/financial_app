@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
 from ui.dto import CategorySlice
-from ui.widgets.chart_palette import color_for_index
+from ui.widgets.chart_palette import color_of_slice
 
 _HOLE_SIZE = 0.5  # fraction of the radius left empty (0 would be a plain pie)
 
@@ -34,4 +34,4 @@ class DonutChart(QChartView):
         self.series.clear()
         for item in slices:
             segment = self.series.append(item.category_label, item.amount_cents)
-            segment.setBrush(QColor(color_for_index(item.color_index)))
+            segment.setBrush(QColor(color_of_slice(item)))

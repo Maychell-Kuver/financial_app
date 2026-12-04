@@ -58,17 +58,20 @@ def seed_spending(
     ref_year: int,
     debtor: str | None = None,
     name: str = "Gasto",
+    method: tuple[str, str] = ("Pix", "pix"),
 ) -> None:
     """Seed one expense with one installment of ``amount`` centavos.
 
     The installment competence is (ref_month, ref_year). ``debtor`` names the
     person owing the expense (a debtor part); None means the owner's own part.
+    ``method`` is the (name, type) of the payment method; an existing one with
+    that name (e.g. a seeded Vale) is reused.
     """
     with unit_of_work(session_factory) as session:
         owner_id = ensure_person(session, "Alice")
         debtor_id = ensure_person(session, debtor) if debtor else None
         category_id = ensure_category(session, category)
-        method_id = ensure_payment_method(session, "Pix", "pix")
+        method_id = ensure_payment_method(session, *method)
         expense = ExpenseRepository(session).add(
             Expense(
                 name=name,

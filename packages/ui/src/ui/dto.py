@@ -170,6 +170,8 @@ class CategorySlice:
     amount_display: str  # "R$ 150,00"
     percent_display: str  # "45,5%"
     color_index: int
+    # Explicit '#rrggbb' that wins over color_index (the unused salary/Vale blues).
+    color_hex: str | None = None
 
 
 @dataclass

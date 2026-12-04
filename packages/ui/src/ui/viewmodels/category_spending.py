@@ -6,9 +6,11 @@ category. Every bill counts: paid or unpaid, and including debtor parts
 release left "Devem" bills out of the chart. Qt-free; persistence only through ``db.repositories``.
 """
 
+from dataclasses import dataclass
+
 from sqlalchemy.orm import Session
 
-from core.domain import Expense, Installment
+from core.domain import Expense
 
 from db.repositories import ExpenseRepository, InstallmentRepository
 
@@ -49,6 +51,60 @@ def format_tenths_of_percent(tenths: int) -> str:
     return f"{tenths // 10},{tenths % 10}%"
 
 
+@dataclass(frozen=True)
+class SpendEntry:
+    """One installment of the month with its parent expense.
+
+    ``amount`` is the installment amount in centavos (not the expense total).
+    """
+
+    expense: Expense
+    amount: int
+
+
+def period_entries(session: Session, year: int, month: int) -> list[SpendEntry]:
+    """Read the installments of a competence month with their expenses.
+
+    Installments whose parent expense is missing are skipped.
+
+    Example:
+        >>> [e.amount for e in period_entries(session, 2026, 11)]
+        [10000]
+    """
+    installments = InstallmentRepository(session).list_by_reference_period(
+        year, month
+    )
+    ids = list({inst.expense_id for inst in installments})
+    expenses = ExpenseRepository(session).list_by_ids(ids)
+    return [
+        SpendEntry(expenses[inst.expense_id], inst.amount)
+        for inst in installments
+        if inst.expense_id in expenses
+    ]
+
+
+def totals_by_category(entries: list[SpendEntry]) -> dict[int, int]:
+    """Sum the entry amounts per category id."""
+    totals: dict[int, int] = {}
+    for entry in entries:
+        category_id = entry.expense.category_id
+        totals[category_id] = totals.get(category_id, 0) + entry.amount
+    return totals
+
+
+def category_label(category_names: dict[int, str], category_id: int) -> str:
+    """Name of the category, or a placeholder when it is unknown."""
+    return category_names.get(category_id, _UNKNOWN_CATEGORY_LABEL)
+
+
+def color_index_for(category_names: dict[int, str], category_id: int) -> int:
+    """Position of the category in the id-ordered full list (stable color)."""
+    ordered = sorted(category_names)
+    if category_id not in ordered:
+        return len(ordered)
+    return ordered.index(category_id)
+
+
 class CategorySpendingViewModel:
     """Expose a month's spending per category as ``CategorySlice`` DTOs.
 
@@ -64,7 +120,7 @@ class CategorySpendingViewModel:
 
     def slices_for_period(self, year: int, month: int) -> list[CategorySlice]:
         """Return the slices for the competence month, largest first; [] if none."""
-        totals = self._totals_by_category(year, month)
+        totals = totals_by_category(period_entries(self._session, year, month))
         ranked = sorted(totals.items(), key=lambda item: -item[1])
         shares = split_tenths_of_percent([amount for _, amount in ranked])
         return [
@@ -72,42 +128,12 @@ class CategorySpendingViewModel:
             for (category_id, amount), share in zip(ranked, shares)
         ]
 
-    def _totals_by_category(self, year: int, month: int) -> dict[int, int]:
-        """Sum the installment amounts per category id."""
-        installments = InstallmentRepository(
-            self._session
-        ).list_by_reference_period(year, month)
-        expenses = self._expenses_for(installments)
-        totals: dict[int, int] = {}
-        for installment in installments:
-            expense = expenses.get(installment.expense_id)
-            if expense is None:
-                continue
-            totals[expense.category_id] = (
-                totals.get(expense.category_id, 0) + installment.amount
-            )
-        return totals
-
-    def _expenses_for(self, installments: list[Installment]) -> dict[int, Expense]:
-        """Resolve the parent expenses of the installments in one query."""
-        ids = list({inst.expense_id for inst in installments})
-        return ExpenseRepository(self._session).list_by_ids(ids)
-
     def _to_slice(self, category_id: int, amount: int, share: int) -> CategorySlice:
         """Build the display DTO for one category total."""
         return CategorySlice(
-            category_label=self._category_names.get(
-                category_id, _UNKNOWN_CATEGORY_LABEL
-            ),
+            category_label=category_label(self._category_names, category_id),
             amount_cents=amount,
             amount_display=centavos_to_reais_str(amount),
             percent_display=format_tenths_of_percent(share),
-            color_index=self._color_index(category_id),
+            color_index=color_index_for(self._category_names, category_id),
         )
-
-    def _color_index(self, category_id: int) -> int:
-        """Position of the category in the id-ordered full list (stable color)."""
-        ordered = sorted(self._category_names)
-        if category_id not in ordered:
-            return len(ordered)
-        return ordered.index(category_id)
