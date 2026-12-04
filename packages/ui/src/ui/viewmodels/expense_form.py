@@ -102,8 +102,9 @@ def compute_visibility(
     hide the installment rows (count, current installment, value type); only a
     recurring purchase shows the months field.
 
-    The "Rateio" checkbox hides for a recurring purchase (each month would need
-    its own split) and while editing (an edit never reshapes the group).
+    The "Rateio" checkbox hides only while editing (an edit never reshapes the
+    group). A recurring purchase keeps it: each month is split among the same
+    people.
 
     Example:
         >>> compute_visibility("card", True)
@@ -122,7 +123,7 @@ def compute_visibility(
         show_installments=not no_plan,
         show_current_installment=not no_plan,
         show_recurrence_months=recurring,
-        show_split=not (recurring or editing),
+        show_split=not editing,
     )
 
 
@@ -575,6 +576,16 @@ def _draft_for_part(draft: ExpenseDraft, part: Expense) -> ExpenseDraft:
     return replace(draft, total_amount=part.total_amount, debtor_id=part.debtor_id)
 
 
+def _split_parts_of(draft: ExpenseDraft) -> list[Expense]:
+    """The sibling expenses of a rateio draft, sharing one new ``group_id``."""
+    return split_expense(
+        _draft_to_expense(draft),
+        draft.split_debtor_ids,
+        draft.total_amount,
+        include_owner=draft.split_include_owner,
+    )
+
+
 def _persistence_error_message(error: SQLAlchemyError) -> str:
     """Turn a database failure into a readable pt-BR message, no stack trace.
 
@@ -656,7 +667,8 @@ class ExpenseFormViewModel:
         ``ValueError`` is never swallowed here.
         """
         try:
-            if draft.split:
+            # A recurring draft goes month by month, splitting each one if asked.
+            if draft.split and not is_recurring(draft):
                 return self._save_split(draft)
             return self._save_single(draft)
         except SQLAlchemyError as error:
@@ -685,13 +697,25 @@ class ExpenseFormViewModel:
         first_id = 0
         with unit_of_work(self._session_factory) as session:
             for step, month_draft in enumerate(expand_recurrence(draft)):
-                preview = self.build_preview(month_draft, month_draft.card)
-                saved = ExpenseRepository(session).add(_draft_to_expense(month_draft))
-                _persist_installments(
-                    session, saved.id, preview, month_draft, allow_auto_payment=(step == 0)
-                )
-                first_id = first_id or saved.id
+                month_id = self._persist_month(session, month_draft, step == 0)
+                first_id = first_id or month_id
         return SaveResult(ok=True, expense_id=first_id)
+
+    def _persist_month(
+        self, session: Session, month_draft: ExpenseDraft, allow_auto_payment: bool
+    ) -> int:
+        """Persist one recurring month: a single expense, or its rateio parts.
+
+        Each month of a rateio is its own group (own ``group_id``), so editing
+        one month never touches the others. Returns the first expense id.
+        """
+        if month_draft.split:
+            parts = _split_parts_of(month_draft)
+            return self._persist_parts(session, month_draft, parts, allow_auto_payment)
+        preview = self.build_preview(month_draft, month_draft.card)
+        saved = ExpenseRepository(session).add(_draft_to_expense(month_draft))
+        _persist_installments(session, saved.id, preview, month_draft, allow_auto_payment)
+        return saved.id
 
     def build_recurrence_summary(
         self, draft: ExpenseDraft, card: CardRef | None
@@ -723,31 +747,31 @@ class ExpenseFormViewModel:
         Returns the first part's id on success.
         """
         assert self._session_factory is not None  # guarded by save()
-        base = _draft_to_expense(draft)
-        parts = split_expense(
-            base,
-            draft.split_debtor_ids,
-            draft.total_amount,
-            include_owner=draft.split_include_owner,
-        )
+        parts = _split_parts_of(draft)
         with unit_of_work(self._session_factory) as session:
             owner_id = self._persist_parts(session, draft, parts)
         return SaveResult(ok=True, expense_id=owner_id)
 
     def _persist_parts(
-        self, session: Session, draft: ExpenseDraft, parts: list[Expense]
+        self,
+        session: Session,
+        draft: ExpenseDraft,
+        parts: list[Expense],
+        allow_auto_payment: bool = True,
     ) -> int:
         """Insert every sibling part with its installments; return the first id.
 
         The first part is the owner's, or the first debtor's when the owner was
-        left out of the rateio.
+        left out of the rateio. ``allow_auto_payment`` is False for future
+        recurring months, which stay pending even on an immediate method.
         """
         first_id = 0
         for index, part in enumerate(parts):
             saved = ExpenseRepository(session).add(part)
-            part_preview = self.build_preview(_draft_for_part(draft, part), draft.card)
+            part_draft = _draft_for_part(draft, part)
+            part_preview = self.build_preview(part_draft, draft.card)
             _persist_installments(
-                session, saved.id, part_preview, _draft_for_part(draft, part)
+                session, saved.id, part_preview, part_draft, allow_auto_payment
             )
             if index == 0:
                 first_id = saved.id

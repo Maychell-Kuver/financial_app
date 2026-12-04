@@ -44,9 +44,9 @@ def _dialog(session_factory: SessionFactory) -> tuple[ExpenseDialog, dict[str, i
     return dialog, refs
 
 
-def test_visibility_flag_hides_split_when_recurring_or_editing() -> None:
+def test_visibility_flag_hides_split_only_while_editing() -> None:
     assert compute_visibility("pix", False).show_split is True
-    assert compute_visibility("pix", False, recurring=True).show_split is False
+    assert compute_visibility("pix", False, recurring=True).show_split is True
     assert compute_visibility("pix", False, editing=True).show_split is False
 
 
@@ -151,7 +151,7 @@ def test_a_single_debtor_without_the_owner_shows_the_two_participants_error(
     assert expenses_of(session_factory) == []
 
 
-def test_recurring_hides_rateio_and_saves_without_splitting(
+def test_recurring_keeps_rateio_visible_and_checked(
     qt_app: object, session_factory: SessionFactory
 ) -> None:
     dialog, refs = _dialog(session_factory)
@@ -160,9 +160,9 @@ def test_recurring_hides_rateio_and_saves_without_splitting(
 
     _select_by_data(dialog.recurring_combo, True)
 
-    assert not dialog.split_check.isVisibleTo(dialog)
-    assert not dialog.split_list.isVisibleTo(dialog)
-    assert dialog.split_check.isChecked() is False
+    assert dialog.split_check.isVisibleTo(dialog)
+    assert dialog.split_list.isVisibleTo(dialog)
+    assert dialog.split_check.isChecked() is True
 
 
 def test_edit_mode_hides_rateio(

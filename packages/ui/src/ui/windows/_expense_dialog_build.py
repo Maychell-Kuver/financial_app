@@ -25,7 +25,6 @@ from ui.viewmodels.expense_recurrence import (
 )
 from ui.windows._expense_dialog_rateio import (
     add_rateio_rows,
-    RateioFields,
     attach_rateio_widgets,
     rateio_fields_of,
     refresh_participants,
@@ -267,7 +266,7 @@ def draft_from_dialog(
     reference = purchase_date or user_due_date or date.today()
     requires_debtor = _requires_debtor(dialog, refs)
     recurrence_months = _recurrence_months_of(dialog)
-    rateio = _rateio_of(dialog, recurrence_months)
+    rateio = rateio_fields_of(dialog)
     # Recurring months are each 1/1, whatever the (hidden) installments spin says.
     total_installments = 1 if recurrence_months else dialog.installments_spin.value()
     value_type = _value_type_of(dialog, total_installments)
@@ -293,13 +292,6 @@ def draft_from_dialog(
         current_installment=1 if recurrence_months else _current_installment_of(dialog),
         recurrence_months=recurrence_months,
     )
-
-
-def _rateio_of(dialog: "ExpenseDialog", recurrence_months: int) -> RateioFields:
-    """Rateio fields, ignored for a recurring purchase (it never splits)."""
-    if recurrence_months:
-        return RateioFields(False, [], True)
-    return rateio_fields_of(dialog)
 
 
 def _recurrence_months_of(dialog: "ExpenseDialog") -> int:

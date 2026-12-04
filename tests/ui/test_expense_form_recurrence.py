@@ -132,12 +132,17 @@ def test_recurrence_with_current_installment_is_an_error() -> None:
     assert any("recorr" in e.lower() for e in errors)
 
 
-def test_recurrence_with_split_is_an_error() -> None:
+def test_recurrence_with_split_is_valid() -> None:
+    """Contract change: a fixed monthly bill can be shared (rateio + recurrence).
+
+    It used to be rejected ("Compra recorrente não aceita divisão"); see
+    tests/ui/test_rateio_recurring.py for the persistence rules.
+    """
     errors = ExpenseFormViewModel().validate(
         _draft(split=True, split_debtor_ids=[2])
     )
 
-    assert any("recorr" in e.lower() and "divis" in e.lower() for e in errors)
+    assert errors == []
 
 
 def test_non_recurring_draft_ignores_recurrence_rules() -> None:

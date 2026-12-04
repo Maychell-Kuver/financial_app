@@ -26,7 +26,11 @@ from ui.viewmodels.expense_form import (
     compute_visibility,
     render_preview_text,
 )
-from ui.viewmodels.rateio_preview import participant_names, render_rateio_preview
+from ui.viewmodels.rateio_preview import (
+    participant_names,
+    render_rateio_preview,
+    render_shares,
+)
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.windows import edit_prompts
 from ui.windows._expense_dialog_build import (
@@ -229,8 +233,8 @@ class ExpenseDialog(QDialog):
     def _apply_split_visibility(self, allowed: bool) -> bool:
         """Show the Rateio rows; return whether a rateio is active.
 
-        When it is not allowed (recurring purchase, edit mode) the checkbox is
-        cleared silently so a hidden, stale rateio never reaches the draft.
+        When it is not allowed (edit mode) the checkbox is cleared silently so a
+        hidden, stale rateio never reaches the draft.
         """
         if not allowed and self.split_check.isChecked():
             self.split_check.blockSignals(True)
@@ -263,7 +267,7 @@ class ExpenseDialog(QDialog):
             return
         if draft.recurrence_months:
             summary = self._viewmodel.build_recurrence_summary(draft, draft.card)
-            self.preview_label.setText(summary)
+            self.preview_label.setText(self._with_shares(draft, summary))
             return
         if draft.split:
             self.preview_label.setText(self._rateio_preview_text(draft))
@@ -271,12 +275,23 @@ class ExpenseDialog(QDialog):
         preview = self._viewmodel.build_preview(draft, draft.card)
         self.preview_label.setText(render_preview_text(preview))
 
-    def _rateio_preview_text(self, draft: ExpenseDraft) -> str:
-        """Shares per person plus the first part's installment plan."""
-        names = participant_names(
+    def _participant_names(self, draft: ExpenseDraft) -> list[str]:
+        """Names of the rateio participants in saving order."""
+        return participant_names(
             draft, self.person_combo.currentText(), debtor_names_of(self)
         )
+
+    def _rateio_preview_text(self, draft: ExpenseDraft) -> str:
+        """Shares per person plus the first part's installment plan."""
+        names = self._participant_names(draft)
         return render_rateio_preview(draft, names, draft.card, self._viewmodel)
+
+    def _with_shares(self, draft: ExpenseDraft, summary: str) -> str:
+        """Prefix a recurrence summary with each person's monthly share (rateio)."""
+        if not draft.split:
+            return summary
+        shares = render_shares(draft, self._participant_names(draft))
+        return f"{shares}\n{summary}"
 
     def on_accept(self) -> None:
         """Validate and save the draft; show errors instead of crashing.

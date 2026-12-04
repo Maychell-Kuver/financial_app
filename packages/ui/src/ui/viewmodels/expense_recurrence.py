@@ -81,17 +81,16 @@ def _months_error(draft: ExpenseDraft) -> str | None:
 
 
 def _plan_error(draft: ExpenseDraft) -> str | None:
-    """Reject installments or a split combined with a recurring purchase."""
+    """Reject installments combined with a recurring purchase.
+
+    A rateio is allowed: each month is split among the same people (a fixed
+    monthly bill shared with someone, e.g. the internet).
+    """
     if draft.total_installments != 1 or draft.current_installment != 1:
         return (
             f"Compra recorrente não aceita parcelas: {draft.total_installments}"
             f" parcelas, parcela atual {draft.current_installment}."
             " Use 1 parcela, pois cada mês é um gasto 1 de 1."
-        )
-    if draft.split:
-        return (
-            f"Compra recorrente não aceita divisão entre devedores:"
-            f" {draft.split_debtor_ids!r}. Desmarque a divisão ou a recorrência."
         )
     return None
 
