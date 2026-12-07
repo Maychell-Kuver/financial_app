@@ -12,10 +12,12 @@ from ui.viewmodels.household_budget import (
 )
 
 
-def _salary(session_factory: sessionmaker[Session]) -> int:
+def _salary(
+    session_factory: sessionmaker[Session], year: int = 2033, month: int = 4
+) -> int:
     session = session_factory()
     try:
-        return salary_total_cents(session)
+        return salary_total_cents(session, year, month)
     finally:
         session.close()
 
@@ -118,3 +120,41 @@ def test_voucher_payment_method_ids(session_factory: sessionmaker[Session]) -> N
 
 def test_voucher_payment_method_ids_empty(session_factory: sessionmaker[Session]) -> None:
     assert _method_ids(session_factory) == frozenset()
+
+
+def _seed_tither_with_vale(session_factory: sessionmaker[Session]) -> int:
+    owner = seed_person(
+        session_factory,
+        "Alice",
+        gross_salary=500_000,
+        salary_deductions=50_000,
+        is_tither=True,
+        is_offerer=True,
+        offering_percent=10,
+    )
+    seed_voucher(
+        session_factory,
+        "Swile - Alimentação",
+        owner,
+        terms=((2033, 6, 100_000, 5),),
+        consider_in_tithe=True,
+        consider_in_offering=True,
+    )
+    return owner
+
+
+def test_salary_discounts_tithe_and_offering_of_vales(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Vale tithe R$ 100,00 + offering R$ 90,00 come off the R$ 3.550,00 net."""
+    _seed_tither_with_vale(session_factory)
+
+    assert _salary(session_factory, 2033, 6) == 336_000
+
+
+def test_salary_ignores_vale_before_its_first_term(
+    session_factory: sessionmaker[Session],
+) -> None:
+    _seed_tither_with_vale(session_factory)
+
+    assert _salary(session_factory, 2033, 5) == 355_000

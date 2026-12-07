@@ -4,12 +4,9 @@ Read-only helpers over the repositories, used by the report to know how much
 could be spent. Money is integer centavos.
 """
 
-from decimal import ROUND_FLOOR
-
 from sqlalchemy.orm import Session
 
 from core.domain import Person
-from core.services.person_pay import calculate_pay
 from core.services.recharge_terms import current_term
 
 from db.repositories import (
@@ -17,32 +14,27 @@ from db.repositories import (
     RechargeTermRepository,
     VoucherCardRepository,
 )
+from ui.viewmodels.voucher_sources import net_salary_with_vouchers, whole_centavos
 
 
-def salary_total_cents(session: Session) -> int:
+def salary_total_cents(session: Session, year: int, month: int) -> int:
     """Sum the net salary of every active person who can own expenses.
 
     Net comes from ``calculate_pay`` (gross minus deductions, tithe and
-    offering), floored to whole centavos.
+    offering) minus the tithe/offering of the person's Vales, whose recharge
+    is the one in force in (year, month). Floored to whole centavos.
 
     Example:
-        >>> salary_total_cents(session)  # one member, gross R$ 1.000,00
+        >>> salary_total_cents(session, 2026, 12)  # one member, gross R$ 1.000,00
         100000
     """
     owners = PersonRepository(session).list_active_owners()
-    return sum(_net_cents(owner) for owner in owners)
+    return sum(_net_cents(session, owner, year, month) for owner in owners)
 
 
-def _net_cents(person: Person) -> int:
-    """Net salary of one person as whole centavos."""
-    pay = calculate_pay(
-        person.gross_salary,
-        person.salary_deductions,
-        person.is_tither,
-        person.is_offerer,
-        person.offering_percent,
-    )
-    return int(pay.net_salary.to_integral_value(rounding=ROUND_FLOOR))
+def _net_cents(session: Session, person: Person, year: int, month: int) -> int:
+    """Net salary of one person (Vale tithe/offering included) in whole centavos."""
+    return whole_centavos(net_salary_with_vouchers(session, person, year, month))
 
 
 def voucher_total_cents(session: Session, year: int, month: int) -> int:

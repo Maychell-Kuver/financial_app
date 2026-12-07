@@ -128,7 +128,7 @@ class MonthReportViewModel:
             entries, voucher_payment_method_ids(self._session), include_debtors
         )
         budgets = (
-            (_SALARY_STYLE, salary_total_cents(self._session), spent_salary),
+            (_SALARY_STYLE, salary_total_cents(self._session, year, month), spent_salary),
             (_VOUCHER_STYLE, voucher_total_cents(self._session, year, month), spent_voucher),
         )
         items = self._spending_items(entries, grouping)

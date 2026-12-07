@@ -5,6 +5,8 @@ lives there) and only recalculates tithe, offering and net salary live for
 display, using ``calculate_pay`` and ``exact_centavos_to_reais_str``.
 """
 
+from decimal import Decimal
+
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -17,6 +19,12 @@ from PySide6.QtWidgets import (
 )
 
 from core.services.person_pay import calculate_pay
+from core.services.voucher_pay import (
+    VoucherPayInput,
+    VoucherPayLine,
+    net_after_vouchers,
+    voucher_pay_lines,
+)
 from ui.dto import PersonFormValues, PersonOperationResult
 from ui.formatting import exact_centavos_to_reais_str, reais_str_to_centavos
 from ui.viewmodels.person_management import (
@@ -37,6 +45,16 @@ def _parse_percent(text: str) -> int | None:
         return None
     value = int(stripped)
     return value if 0 <= value <= 100 else None
+
+
+def _voucher_block(line: VoucherPayLine) -> str:
+    """Name of the Vale plus only the tithe/offering lines that apply."""
+    rows = [line.label]
+    if line.tithe:
+        rows.append(f"Dízimo: {exact_centavos_to_reais_str(line.tithe)}")
+    if line.offering:
+        rows.append(f"Oferta: {exact_centavos_to_reais_str(line.offering)}")
+    return "\n".join(rows)
 
 
 class PersonFormDialog(QDialog):
@@ -60,6 +78,7 @@ class PersonFormDialog(QDialog):
         self._last_gross = 0
         self._last_deductions = 0
         self._last_percent = 0
+        self._vouchers = self._load_vouchers()
         self.setWindowTitle("Nova pessoa" if person_id is None else "Editar pessoa")
         self._build_widgets()
         self._build_layout()
@@ -67,6 +86,19 @@ class PersonFormDialog(QDialog):
         self._connect_recalculation()
         self._recalculate()
         apply_minimum_font(self)
+
+    def _load_vouchers(self) -> list[VoucherPayInput]:
+        """Vales of the edited person; none in create mode or when loading fails.
+
+        A load failure is reported by ``_prefill`` (same read), so it is not
+        repeated here.
+        """
+        if self._person_id is None:
+            return []
+        try:
+            return self._viewmodel.list_voucher_sources(self._person_id)
+        except PersonLoadError:
+            return []
 
     def _build_widgets(self) -> None:
         """Create inputs, calculated-value labels, error label and buttons."""
@@ -82,6 +114,7 @@ class PersonFormDialog(QDialog):
         self.offerer_check = QCheckBox("Ofertante")
         self.offering_percent_edit = QLineEdit("0")
         self.offering_label = QLabel("")
+        self.vouchers_label = QLabel("")
         self.net_salary_label = QLabel("")
         self.error_label = QLabel("")
         self.button_box = QDialogButtonBox(
@@ -97,6 +130,7 @@ class PersonFormDialog(QDialog):
     def _build_layout(self) -> None:
         """Place the labeled fields, the error label and the buttons."""
         form = QFormLayout()
+        self._form = form
         form.addRow("Nome", self.name_edit)
         form.addRow("Papéis", self.owner_check)
         form.addRow("", self.debtor_check)
@@ -105,6 +139,7 @@ class PersonFormDialog(QDialog):
         form.addRow(self.tither_check, self.tithe_label)
         form.addRow(self.offerer_check, self.offering_percent_edit)
         form.addRow("", self.offering_label)
+        form.addRow("Vales", self.vouchers_label)
         form.addRow("Salário líquido", self.net_salary_label)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -178,10 +213,32 @@ class PersonFormDialog(QDialog):
         offering = exact_centavos_to_reais_str(pay.offering)
         self.tithe_label.setText(f"Dízimo: {tithe}")
         self.offering_label.setText(f"Oferta: {offering}")
-        self.net_salary_label.setText(exact_centavos_to_reais_str(pay.net_salary))
         self.tithe_label.setVisible(is_tither)
         self.offering_percent_edit.setVisible(is_offerer)
         self.offering_label.setVisible(is_offerer)
+        self._refresh_vouchers_and_net(pay.net_salary, is_tither, is_offerer)
+
+    def _refresh_vouchers_and_net(
+        self, net_salary: Decimal, is_tither: bool, is_offerer: bool
+    ) -> None:
+        """Show the Vales section and the net salary already discounting it."""
+        lines = voucher_pay_lines(
+            self._vouchers, is_tither, is_offerer, self._last_percent
+        )
+        self._show_voucher_lines(lines)
+        net = net_after_vouchers(net_salary, lines)
+        self.net_salary_label.setText(exact_centavos_to_reais_str(net))
+
+    def _show_voucher_lines(self, lines: list[VoucherPayLine]) -> None:
+        """Fill the Vales section; hide it (and its row label) when empty."""
+        self.vouchers_label.setText("\n\n".join(_voucher_block(line) for line in lines))
+        self._set_vouchers_row_visible(bool(lines))
+
+    def _set_vouchers_row_visible(self, visible: bool) -> None:
+        self.vouchers_label.setVisible(visible)
+        row_label = self._form.labelForField(self.vouchers_label)
+        if row_label is not None:
+            row_label.setVisible(visible)
 
     def _raw_values(self) -> PersonFormValues:
         """Collect the text exactly as typed; percent is 0 unless Ofertante."""

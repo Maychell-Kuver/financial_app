@@ -10,11 +10,13 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
+from decimal import Decimal
 
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.domain import Person
-from core.services.person_pay import calculate_pay
+from core.services.voucher_pay import VoucherPayInput
 from db.repositories import PersonRepository, RecordNotFoundError
 from ui.dto import (
     PersonFieldError,
@@ -25,6 +27,7 @@ from ui.dto import (
 from ui.formatting import centavos_to_reais_str, exact_centavos_to_reais_str
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.person_validation import validate_person_form
+from ui.viewmodels.voucher_sources import net_salary_with_vouchers, owner_voucher_inputs
 
 logger = logging.getLogger(__name__)
 
@@ -72,15 +75,8 @@ def _log_failure(operation: str, exc: Exception) -> None:
     )
 
 
-def _to_row(person: Person) -> PersonRow:
+def _to_row(person: Person, net: Decimal) -> PersonRow:
     assert person.id is not None  # rows read from the database always have an id
-    net = calculate_pay(
-        person.gross_salary,
-        person.salary_deductions,
-        person.is_tither,
-        person.is_offerer,
-        person.offering_percent,
-    ).net_salary
     return PersonRow(
         id=person.id,
         name=person.name,
@@ -125,11 +121,20 @@ class PersonManagementViewModel:
         True
     """
 
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        today: Callable[[], date] = date.today,
+    ) -> None:
+        """``today`` picks the month whose Vale recharge counts (injected in tests)."""
         self._session_factory = session_factory
+        self._today = today
 
     def list_rows(self) -> list[PersonRow]:
         """All people (active or not) as display rows, ordered by name.
+
+        The net salary already discounts the tithe/offering of the person's
+        Vales, using the recharge in force this month.
 
         Raises:
             PersonLoadError: "Não foi possível carregar as pessoas."
@@ -137,12 +142,34 @@ class PersonManagementViewModel:
             >>> PersonManagementViewModel(sf).list_rows()
             []
         """
+        today = self._today()
         try:
             with unit_of_work(self._session_factory) as session:
                 people = PersonRepository(session).list_people()
-            return [_to_row(person) for person in people]
+                nets = [
+                    net_salary_with_vouchers(session, person, today.year, today.month)
+                    for person in people
+                ]
+            return [_to_row(person, net) for person, net in zip(people, nets)]
         except Exception as exc:
             _log_failure("list", exc)
+            raise PersonLoadError(LOAD_FAILURE_MESSAGE) from exc
+
+    def list_voucher_sources(self, person_id: int) -> list[VoucherPayInput]:
+        """Vales of the person with this month's recharge, for the edit dialog.
+
+        Raises:
+            PersonLoadError: "Não foi possível carregar as pessoas."
+        Example:
+            >>> vm.list_voucher_sources(1)
+            [VoucherPayInput(label='Swile', recharge_centavos=10000, ...)]
+        """
+        today = self._today()
+        try:
+            with unit_of_work(self._session_factory) as session:
+                return owner_voucher_inputs(session, person_id, today.year, today.month)
+        except Exception as exc:
+            _log_failure("list_voucher_sources", exc)
             raise PersonLoadError(LOAD_FAILURE_MESSAGE) from exc
 
     def get_form_values(self, person_id: int) -> PersonFormValues:
