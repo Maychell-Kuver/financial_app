@@ -1,15 +1,16 @@
 """MonthReportViewModel — the Relatórios donut: categories plus unused budget.
 
 Besides the spending per category (every bill of the competence month), the
-report adds up to two blue slices: the part of the family salary and the part of
-the Vale not used yet. Spending paid with a Vale is deducted only from the Vale;
-everything else only from the salary. Bills with a debtor are deducted only when
+report adds blue slices: the part of the family salary not used yet, then one
+slice per Vale with the part of that Vale's recharge not used yet (all Vale
+slices share one blue; the label names the Vale). Spending paid with a Vale is
+deducted only from that Vale; everything else only from the salary. Bills with a debtor are deducted only when
 ``include_debtors`` is True; the category slices always show them. Debtor
 parts count only their open (unpaid) amount, both in the slices and in that
 deduction (see ``period_entries``).
 
-When spending exceeds a budget its slice is dropped and a warning is returned.
-A budget that is 0 (no salary registered, no Vale recharge in force) produces
+When spending exceeds a budget its slice is dropped and a warning is returned
+(one per overspent Vale, naming it). A budget that is 0 (no salary registered, no Vale recharge in force) produces
 neither a slice nor a warning. Qt-free; persistence only through repositories.
 """
 
@@ -30,9 +31,9 @@ from ui.viewmodels.category_spending import (
     totals_by_category,
 )
 from ui.viewmodels.household_budget import (
+    VoucherBudget,
     salary_total_cents,
-    voucher_payment_method_ids,
-    voucher_total_cents,
+    voucher_budgets,
 )
 from ui.viewmodels.payment_method_spending import (
     payment_color_index,
@@ -43,11 +44,25 @@ from ui.viewmodels.unused_amounts import unused_amount
 from ui.widgets.chart_palette import SALARY_UNUSED_COLOR, VOUCHER_UNUSED_COLOR
 
 SALARY_UNUSED_LABEL = "Parte do Salário não usada"
-VOUCHER_UNUSED_LABEL = "Parte do vale não usada"
 
 # (slice label, color, word used in the overspend warning)
-_SALARY_STYLE = (SALARY_UNUSED_LABEL, SALARY_UNUSED_COLOR, "salário")
-_VOUCHER_STYLE = (VOUCHER_UNUSED_LABEL, VOUCHER_UNUSED_COLOR, "vale")
+_Style = tuple[str, str, str]
+_SALARY_STYLE: _Style = (SALARY_UNUSED_LABEL, SALARY_UNUSED_COLOR, "salário")
+
+
+def voucher_unused_label(nickname: str) -> str:
+    """Label of the unused slice of one Vale.
+
+    Example:
+        >>> voucher_unused_label("Alelo")
+        'Parte do vale Alelo não usada'
+    """
+    return f"Parte do vale {nickname} não usada"
+
+
+def _voucher_style(nickname: str) -> _Style:
+    """Slice label, the shared Vale blue and the warning word for one Vale."""
+    return (voucher_unused_label(nickname), VOUCHER_UNUSED_COLOR, f"vale {nickname}")
 
 
 class ReportGrouping(Enum):
@@ -77,22 +92,26 @@ class _Item:
 
 def split_spending(
     entries: list[SpendEntry], voucher_method_ids: frozenset[int], include_debtors: bool
-) -> tuple[int, int]:
-    """Return (spent on salary, spent on Vale) for the entries that count.
+) -> tuple[int, dict[int, int]]:
+    """Return (spent on salary, spent per Vale payment method id) for the entries that count.
+
+    A Vale with no spending is absent from the dict.
 
     Example:
         >>> split_spending(entries, frozenset({4}), include_debtors=False)
-        (10000, 0)
+        (10000, {4: 2500})
     """
-    salary = voucher = 0
+    salary = 0
+    by_voucher: dict[int, int] = {}
     for entry in entries:
         if entry.expense.debtor_id is not None and not include_debtors:
             continue
-        if entry.expense.payment_method_id in voucher_method_ids:
-            voucher += entry.amount
+        method_id = entry.expense.payment_method_id
+        if method_id in voucher_method_ids:
+            by_voucher[method_id] = by_voucher.get(method_id, 0) + entry.amount
         else:
             salary += entry.amount
-    return salary, voucher
+    return salary, by_voucher
 
 
 class MonthReportViewModel:
@@ -124,18 +143,28 @@ class MonthReportViewModel:
     ) -> MonthReport:
         """Return the slices and overspend warnings for the competence month."""
         entries = period_entries(self._session, year, month)
-        spent_salary, spent_voucher = split_spending(
-            entries, voucher_payment_method_ids(self._session), include_debtors
-        )
-        budgets = (
-            (_SALARY_STYLE, salary_total_cents(self._session, year, month), spent_salary),
-            (_VOUCHER_STYLE, voucher_total_cents(self._session, year, month), spent_voucher),
-        )
         items = self._spending_items(entries, grouping)
         warnings: list[str] = []
-        for style, total, spent in budgets:
+        for style, total, spent in self._budgets(entries, year, month, include_debtors):
             self._add_unused(items, warnings, style, total, spent)
         return MonthReport(slices=self._to_slices(items), warnings=warnings)
+
+    def _budgets(
+        self, entries: list[SpendEntry], year: int, month: int, include_debtors: bool
+    ) -> list[tuple[_Style, int, int]]:
+        """(style, available, spent) for the salary, then for each Vale by id."""
+        vouchers: list[VoucherBudget] = voucher_budgets(self._session, year, month)
+        method_ids = frozenset(voucher.payment_method_id for voucher in vouchers)
+        spent_salary, spent_by_voucher = split_spending(entries, method_ids, include_debtors)
+        salary = salary_total_cents(self._session, year, month)
+        return [(_SALARY_STYLE, salary, spent_salary)] + [
+            (
+                _voucher_style(voucher.nickname),
+                voucher.total_cents,
+                spent_by_voucher.get(voucher.payment_method_id, 0),
+            )
+            for voucher in vouchers
+        ]
 
     def _spending_items(
         self, entries: list[SpendEntry], grouping: ReportGrouping
@@ -176,7 +205,7 @@ class MonthReportViewModel:
     def _add_unused(
         items: list[_Item],
         warnings: list[str],
-        style: tuple[str, str, str],
+        style: _Style,
         total: int,
         spent: int,
     ) -> None:

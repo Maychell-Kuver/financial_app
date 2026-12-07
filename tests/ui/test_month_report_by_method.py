@@ -8,15 +8,18 @@ from tests.ui.voucher_support import seed_voucher
 
 from ui.viewmodels.month_report import (
     SALARY_UNUSED_LABEL,
-    VOUCHER_UNUSED_LABEL,
     MonthReport,
     MonthReportViewModel,
     ReportGrouping,
+    voucher_unused_label,
 )
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import SALARY_UNUSED_COLOR, VOUCHER_UNUSED_COLOR
 
 YEAR, MONTH = 2035, 4
+
+# Each Vale has its own unused slice, named after it (was one shared slice).
+VOUCHER_UNUSED_LABEL = voucher_unused_label("Alelo")
 
 
 def _report(

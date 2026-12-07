@@ -12,7 +12,7 @@ def test_explicit_color_wins_over_palette_index(qt_app: object) -> None:
         [
             CategorySlice("Mercado", 1_000, "R$ 10,00", "10,0%", 2, None),
             CategorySlice("Parte do Salário não usada", 9_000, "R$ 90,00", "90,0%", 0, SALARY_UNUSED_COLOR),
-            CategorySlice("Parte do vale não usada", 500, "R$ 5,00", "0,0%", 0, VOUCHER_UNUSED_COLOR),
+            CategorySlice("Parte do vale Alelo não usada", 500, "R$ 5,00", "0,0%", 0, VOUCHER_UNUSED_COLOR),
         ]
     )
 

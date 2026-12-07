@@ -8,14 +8,17 @@ from tests.ui.voucher_support import seed_voucher
 
 from ui.viewmodels.month_report import (
     SALARY_UNUSED_LABEL,
-    VOUCHER_UNUSED_LABEL,
     MonthReport,
     MonthReportViewModel,
+    voucher_unused_label,
 )
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import SALARY_UNUSED_COLOR, VOUCHER_UNUSED_COLOR
 
 YEAR, MONTH = 2033, 4
+
+# Each Vale has its own unused slice, named after it (was one shared slice).
+VOUCHER_UNUSED_LABEL = voucher_unused_label("Alelo")
 
 
 def _report(
@@ -146,7 +149,7 @@ def test_vale_overspend_removes_slice_and_warns(
     report = _report(session_factory)
 
     assert VOUCHER_UNUSED_LABEL not in _amounts(report)
-    assert report.warnings == ["Gastos acima do vale em R$ 50,00"]
+    assert report.warnings == ["Gastos acima do vale Alelo em R$ 50,00"]
 
 
 def test_no_warnings_when_within_budget(session_factory: sessionmaker[Session]) -> None:

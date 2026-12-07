@@ -6,7 +6,9 @@ from tests.ui.person_support import seed_person
 from tests.ui.voucher_support import seed_voucher
 
 from ui.viewmodels.household_budget import (
+    VoucherBudget,
     salary_total_cents,
+    voucher_budgets,
     voucher_payment_method_ids,
     voucher_total_cents,
 )
@@ -26,6 +28,16 @@ def _voucher_total(session_factory: sessionmaker[Session], year: int, month: int
     session = session_factory()
     try:
         return voucher_total_cents(session, year, month)
+    finally:
+        session.close()
+
+
+def _budgets(
+    session_factory: sessionmaker[Session], year: int = 2033, month: int = 4
+) -> list[VoucherBudget]:
+    session = session_factory()
+    try:
+        return voucher_budgets(session, year, month)
     finally:
         session.close()
 
@@ -158,3 +170,48 @@ def test_salary_ignores_vale_before_its_first_term(
     _seed_tither_with_vale(session_factory)
 
     assert _salary(session_factory, 2033, 5) == 355_000
+
+
+# --- voucher_budgets: one budget per Vale -----------------------------------
+
+
+def test_voucher_budgets_is_empty_without_vouchers(
+    session_factory: sessionmaker[Session],
+) -> None:
+    assert _budgets(session_factory) == []
+
+
+def test_voucher_budgets_has_one_item_per_vale(
+    session_factory: sessionmaker[Session],
+) -> None:
+    owner = seed_person(session_factory, "Alice")
+    alelo = seed_voucher(session_factory, "Alelo", owner, terms=((2033, 1, 50_000, 5),))
+    sodexo = seed_voucher(session_factory, "Sodexo", owner, terms=((2033, 1, 30_000, 5),))
+
+    assert sorted(_budgets(session_factory), key=lambda b: b.nickname) == [
+        VoucherBudget("Alelo", alelo.payment_method_id, 50_000),
+        VoucherBudget("Sodexo", sodexo.payment_method_id, 30_000),
+    ]
+
+
+def test_voucher_budget_before_first_term_is_zero(
+    session_factory: sessionmaker[Session],
+) -> None:
+    owner = seed_person(session_factory, "Alice")
+    alelo = seed_voucher(session_factory, "Alelo", owner, terms=((2033, 6, 50_000, 5),))
+
+    assert _budgets(session_factory, 2033, 5) == [
+        VoucherBudget("Alelo", alelo.payment_method_id, 0)
+    ]
+
+
+def test_voucher_budgets_sum_matches_the_total(
+    session_factory: sessionmaker[Session],
+) -> None:
+    owner = seed_person(session_factory, "Alice")
+    seed_voucher(session_factory, "Alelo", owner, terms=((2033, 1, 50_000, 5),))
+    seed_voucher(session_factory, "Sodexo", owner, terms=((2033, 1, 30_050, 5),))
+
+    total = sum(budget.total_cents for budget in _budgets(session_factory))
+
+    assert total == _voucher_total(session_factory, 2033, 4) == 80_050
