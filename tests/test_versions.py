@@ -53,11 +53,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of core/ui (PATCH desktop) for showing every Vale with its
 # recharge in the person dialog and adding the recharge to the net salary,
 # plus a PATCH bump of ui so every table dialog (Cartões, Categorias, Pessoas,
-# Vales) opens sized to its columns and rows, capped at the screen.
+# Vales) opens sized to its columns and rows, capped at the screen,
+# plus a MINOR bump of ui for the new-expense dialog prefilled with the last save.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.14.0",
     "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.30.1",
+    "packages/ui/pyproject.toml": "0.31.0",
     "apps/desktop/pyproject.toml": "0.11.5",
 }
 

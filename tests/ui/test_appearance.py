@@ -24,7 +24,7 @@ def restored_app_font(qt_app: object) -> Iterator[QApplication]:
 
 
 def test_constants_have_the_agreed_defaults() -> None:
-    assert BASE_FONT_POINT_SIZE == 14
+    assert BASE_FONT_POINT_SIZE == 12
     assert EXPENSE_DIALOG_MIN_WIDTH == 520
 
 

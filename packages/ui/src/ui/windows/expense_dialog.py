@@ -45,6 +45,11 @@ from ui.windows._expense_dialog_edit import (
     lock_plan_fields,
     prefill_for_edit,
 )
+from ui.windows._expense_form_memory import (
+    ExpenseFormMemory,
+    apply_form,
+    capture_form,
+)
 
 from PySide6.QtWidgets import QDialog, QWidget
 
@@ -86,6 +91,7 @@ class ExpenseDialog(QDialog):
         ask_scope: Callable[[], EditScope | None] | None = None,
         notify_skipped: Callable[[list[int]], None] | None = None,
         confirm_group: Callable[[int], bool] | None = None,
+        memory: ExpenseFormMemory | None = None,
     ) -> None:
         """Build the form from the loaded references and wire the signals.
 
@@ -94,6 +100,9 @@ class ExpenseDialog(QDialog):
         ``notify_skipped`` and ``confirm_group`` (the rateio warning, given the
         number of parts) replace the edit's message boxes (tests inject them so
         no modal opens); they default to the ``edit_prompts`` boxes.
+
+        ``memory`` (owned by the window) prefills a new expense from the last
+        saved one and receives each new successful save; edit mode ignores it.
         """
         super().__init__(parent)
         self._session_factory = session_factory
@@ -105,10 +114,13 @@ class ExpenseDialog(QDialog):
         self._ask_scope = ask_scope or self._default_ask_scope
         self._notify_skipped = notify_skipped or self._default_notify_skipped
         self._confirm_group = confirm_group or self._default_confirm_group
+        self._memory = memory
         build_form(self, self._references)
         self.setMinimumWidth(EXPENSE_DIALOG_MIN_WIDTH)
         if installment_id is not None:
             self._enter_edit_mode(installment_id)
+        else:
+            self._restore_remembered_form()
         self._connect_signals()
         self.refresh_visibility()
         self.refresh_preview()
@@ -120,6 +132,12 @@ class ExpenseDialog(QDialog):
         self._edit_viewmodel = ExpenseEditViewModel(self._session_factory)
         self._edit_target = self._edit_viewmodel.load(installment_id)
         prefill_for_edit(self, self._edit_target)
+
+    def _restore_remembered_form(self) -> None:
+        """Prefill a new expense from the last saved one, when there is one."""
+        remembered = self._memory.recall() if self._memory else None
+        if remembered is not None:
+            apply_form(self, remembered)
 
     def _default_confirm_all(self, total_installments: int) -> bool:
         return edit_prompts.confirm_apply_to_all(self, total_installments)
@@ -377,6 +395,8 @@ class ExpenseDialog(QDialog):
         """Accept on success, otherwise surface the errors in the label."""
         if result.ok:
             self.error_label.setText("")
+            if self._memory is not None:
+                self._memory.remember(capture_form(self))
             self.accept()
             return
         self.error_label.setText("\n".join(result.errors))

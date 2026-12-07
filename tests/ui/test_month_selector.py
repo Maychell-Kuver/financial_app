@@ -16,6 +16,8 @@ import pytest
 
 from ui.widgets.month_selector import MonthSelector
 
+_YEAR_TEXT_PADDING = 16
+
 
 def test_defaults_to_current_month_and_year(qt_app: object) -> None:
     """A freshly built selector reports the current month/year."""
@@ -156,3 +158,18 @@ def test_changing_year_emits_period_changed(qt_app: object) -> None:
 
     assert captured
     assert captured[-1] == (today.year + 1, today.month)
+
+
+@pytest.mark.parametrize("width", [900, 500])
+def test_year_spin_is_wide_enough_for_four_digits(qt_app: object, width: int) -> None:
+    """The year field shows all four digits (even 2200), wide or narrow window."""
+    selector = MonthSelector()
+    selector.resize(width, 40)
+    selector.show()
+    qt_app.processEvents()  # type: ignore[attr-defined]
+
+    text_width = selector.year_spin.fontMetrics().horizontalAdvance("2200")
+    # The inner QLineEdit spends some pixels on frame, margins and the cursor.
+    needed = text_width + _YEAR_TEXT_PADDING
+
+    assert selector.year_spin.lineEdit().width() >= needed

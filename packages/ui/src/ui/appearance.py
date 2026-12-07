@@ -8,7 +8,7 @@ config file); change them here to resize the whole app.
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QTableWidget
 
-BASE_FONT_POINT_SIZE: int = 14
+BASE_FONT_POINT_SIZE: int = 12
 EXPENSE_DIALOG_MIN_WIDTH: int = 520
 _DARK_LIGHTNESS_LIMIT: int = 128  # QColor.lightness() runs 0-255
 _DARK_ODD_ROW_LIGHTER_PERCENT: int = 125
@@ -22,7 +22,7 @@ def apply_base_font(app: QApplication) -> None:
     looks native. Call it before building any window so every widget inherits it.
 
     Example:
-        >>> apply_base_font(QApplication([]))  # app.font().pointSize() == 14
+        >>> apply_base_font(QApplication([]))  # app.font().pointSize() == 12
     """
     font = app.font()
     font.setPointSize(BASE_FONT_POINT_SIZE)

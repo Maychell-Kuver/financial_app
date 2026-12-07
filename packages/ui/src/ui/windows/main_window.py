@@ -28,6 +28,7 @@ from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
 from ui.windows.delete_flow import DeleteFlow, DeleteQuestions
+from ui.windows._expense_form_memory import ExpenseFormMemory
 from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.people_dialog import PeopleDialog
@@ -218,6 +219,8 @@ class MainWindow(QMainWindow):
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
+        # Session-only: new-expense dialogs open prefilled with the last save.
+        self._expense_memory = ExpenseFormMemory()
         self._dialog_factory = dialog_factory or self._default_dialog_factory
         self._cards_dialog_factory = (
             cards_dialog_factory or self._default_cards_dialog_factory
@@ -264,7 +267,9 @@ class MainWindow(QMainWindow):
 
     def _default_dialog_factory(self) -> _Dialog:
         """Build the real expense dialog parented to this window."""
-        return ExpenseDialog(self._session_factory, parent=self)
+        return ExpenseDialog(
+            self._session_factory, parent=self, memory=self._expense_memory
+        )
 
     def _open_expense_dialog(self) -> None:
         """Launch the expense dialog; reload the table when it saves.

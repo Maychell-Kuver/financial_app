@@ -40,6 +40,9 @@ _MONTH_ABBREVIATIONS: tuple[str, ...] = (
 
 _MIN_YEAR = 1900
 _MAX_YEAR = 2200
+# Extra pixels for the spin's inner line edit (frame, margins, cursor); without
+# them the style's own size hint clips the last digit ("202" instead of "2026").
+_YEAR_TEXT_PADDING = 16
 
 
 class MonthSelector(QWidget):
@@ -87,7 +90,13 @@ class MonthSelector(QWidget):
         layout = QHBoxLayout(self)
         for button in self.month_buttons:
             layout.addWidget(button, 1)
+        self._fit_year_width()
         layout.addWidget(self.year_spin, 0)
+
+    def _fit_year_width(self) -> None:
+        """Make the year spin wide enough for all four digits, whatever the font."""
+        self.year_spin.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.year_spin.setFixedWidth(self.year_spin.sizeHint().width() + _YEAR_TEXT_PADDING)
 
     def _seed_current_period(self) -> None:
         """Select today's month/year before any change signal is connected."""
