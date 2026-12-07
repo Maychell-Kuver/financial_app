@@ -6,7 +6,6 @@ through ``PersonManagementViewModel``. There is deliberately no delete action.
 
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QAbstractScrollArea,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -25,6 +24,7 @@ from ui.viewmodels.person_management import (
     PersonManagementViewModel,
 )
 from ui.windows._card_style import apply_minimum_font
+from ui.windows._table_fit import fit_dialog_to_table, install_table_fit
 from ui.windows.person_form_dialog import PersonFormDialog
 
 _HEADERS: list[str] = [
@@ -71,9 +71,7 @@ class PeopleDialog(QDialog):
         )
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSizeAdjustPolicy(
-            QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents
-        )
+        install_table_fit(self, self.table)
         self.new_button = QPushButton("Cadastrar")
         self.edit_button = QPushButton("Editar")
         self.deactivate_button = QPushButton("Desativar")
@@ -121,7 +119,7 @@ class PeopleDialog(QDialog):
             return
         self.status_label.setText("")
         self._fill_table(rows)
-        self._fit_size_to_table()
+        fit_dialog_to_table(self, self.table)
         self._rows = rows
         self.empty_label.setVisible(not rows)
         self._update_action_buttons()
@@ -142,32 +140,6 @@ class PeopleDialog(QDialog):
             for column, value in enumerate(values):
                 self.table.setItem(index, column, QTableWidgetItem(value))
 
-    def _fit_size_to_table(self) -> None:
-        """Size columns to their content and grow the dialog to show all of it.
-
-        The table's size hint follows its content (AdjustToContents), so the
-        dialog's hint covers every column and row (Qt caps it at the screen).
-        The current size only counts once the dialog is on screen: before
-        that, a dialog with a parent starts at Qt's placeholder 100x30, which
-        made it open with no visible rows. Never shrinks a size the user chose.
-        """
-        self.table.resizeColumnsToContents()
-        width = max(self.sizeHint().width(), self._width_for_columns())
-        height = self.sizeHint().height()
-        if self.isVisible():
-            width, height = max(width, self.width()), max(height, self.height())
-        self.resize(width, height)
-
-    def _width_for_columns(self) -> int:
-        """Dialog width that shows every column (the cached table hint lags behind)."""
-        margins = self.layout().contentsMargins()
-        return (
-            self.table.horizontalHeader().length()
-            + self.table.verticalHeader().sizeHint().width()
-            + 2 * self.table.frameWidth()
-            + margins.left()
-            + margins.right()
-        )
 
     def selected_person(self) -> PersonRow | None:
         """Return the selected person row, or None without selection.

@@ -24,6 +24,7 @@ from ui.viewmodels.category_management import (
     CategoryManagementViewModel,
 )
 from ui.windows._card_style import apply_minimum_font
+from ui.windows._table_fit import fit_dialog_to_table, install_table_fit
 from ui.windows.category_form_dialog import CategoryFormDialog
 
 _HEADERS: list[str] = ["Nome", "Situação"]
@@ -59,6 +60,7 @@ class CategoriesDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        install_table_fit(self, self.table)
         self.new_button = QPushButton("Cadastrar")
         self.edit_button = QPushButton("Editar")
         self.deactivate_button = QPushButton("Desativar")
@@ -98,6 +100,7 @@ class CategoriesDialog(QDialog):
             return
         self.status_label.setText("")
         self._fill_table(rows)
+        fit_dialog_to_table(self, self.table)
         self._rows = rows
         self._update_action_buttons()
 

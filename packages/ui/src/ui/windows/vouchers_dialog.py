@@ -25,6 +25,7 @@ from ui.dto import VoucherRow
 from ui.formatting import centavos_to_reais_str
 from ui.viewmodels.voucher_management import VoucherLoadError, VoucherManagementViewModel
 from ui.windows._card_style import apply_minimum_font
+from ui.windows._table_fit import fit_dialog_to_table, install_table_fit
 from ui.windows.voucher_form_dialog import VoucherFormDialog
 
 _HEADERS: list[str] = ["Apelido", "Dono", "Recarga", "Dia da recarga"]
@@ -72,6 +73,7 @@ class VouchersDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        install_table_fit(self, self.table)
         self.new_button = QPushButton("Novo vale")
         self.edit_button = QPushButton("Editar")
         self.delete_button = QPushButton("Excluir")
@@ -114,6 +116,7 @@ class VouchersDialog(QDialog):
             return
         self.status_label.setText("")
         self._fill_table(rows)
+        fit_dialog_to_table(self, self.table)
         self._rows = rows
         self._update_action_buttons()
 

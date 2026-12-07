@@ -1,4 +1,8 @@
-"""The people dialog opens wide enough to show every column without scrolling."""
+"""The people dialog opens wide enough to show every column without scrolling.
+
+Contract (user request): wide enough for every column *as long as it fits the
+screen*; past that, the dialog takes the screen width and the table scrolls.
+"""
 
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QWidget
@@ -20,6 +24,13 @@ def _width_needed_by_columns(dialog: PeopleDialog) -> int:
     )
 
 
+def _expected_width(dialog: PeopleDialog) -> int:
+    """Every column, capped at the work area minus the window frame."""
+    frame = dialog.frameGeometry().width() - dialog.geometry().width()
+    room = dialog.screen().availableGeometry().width() - frame
+    return min(_width_needed_by_columns(dialog), room)
+
+
 def test_opens_wide_enough_for_every_column(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
@@ -30,7 +41,7 @@ def test_opens_wide_enough_for_every_column(
 
     dialog = PeopleDialog(session_factory)
 
-    assert dialog.width() >= _width_needed_by_columns(dialog)
+    assert dialog.width() >= _expected_width(dialog)
 
 
 def test_opens_wide_enough_without_people(
@@ -38,7 +49,7 @@ def test_opens_wide_enough_without_people(
 ) -> None:
     dialog = PeopleDialog(session_factory)
 
-    assert dialog.width() >= _width_needed_by_columns(dialog)
+    assert dialog.width() >= _expected_width(dialog)
 
 
 def _shown_like_the_app(session_factory: sessionmaker[Session]) -> PeopleDialog:
@@ -55,7 +66,7 @@ def _shown_like_the_app(session_factory: sessionmaker[Session]) -> PeopleDialog:
     return dialog
 
 
-def test_shown_dialog_has_no_horizontal_scrollbar(
+def test_shown_dialog_has_no_horizontal_scrollbar_when_it_fits(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
     seed_person(
@@ -65,7 +76,10 @@ def test_shown_dialog_has_no_horizontal_scrollbar(
 
     dialog = _shown_like_the_app(session_factory)
 
-    assert not dialog.table.horizontalScrollBar().isVisible()
+    if _width_needed_by_columns(dialog) <= _expected_width(dialog):
+        assert not dialog.table.horizontalScrollBar().isVisible()
+    else:  # wider than this screen: the dialog takes all of it
+        assert dialog.width() == _expected_width(dialog)
 
 
 def test_shown_dialog_displays_every_row_without_scrolling(
@@ -89,4 +103,4 @@ def test_growing_content_widens_the_dialog_on_reload(
 
     dialog.reload()
 
-    assert dialog.width() >= _width_needed_by_columns(dialog)
+    assert dialog.width() >= _expected_width(dialog)
