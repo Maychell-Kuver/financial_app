@@ -46,16 +46,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump of ui for lowering the base font from 14 pt to 12 pt,
 # plus a PATCH bump of ui so the year spin shows all four digits,
 # plus a MINOR bump of core/ui (PATCH desktop) for the tithe/offering coming
-# from Vales (people dialog section, net salary in the list and the budget).
+# from Vales (people dialog section, net salary in the list and the budget),
+# plus a MINOR bump of ui (PATCH desktop) for the Total Dízimo / Total Oferta
+# columns of the people list,
+# plus a PATCH bump of ui so the people dialog opens wide enough for every column,
+# plus a MINOR bump of core/ui (PATCH desktop) for showing every Vale with its
+# recharge in the person dialog and adding the recharge to the net salary.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.13.0",
+    "packages/core/pyproject.toml": "0.14.0",
     "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.28.0",
-    "apps/desktop/pyproject.toml": "0.11.3",
+    "packages/ui/pyproject.toml": "0.30.0",
+    "apps/desktop/pyproject.toml": "0.11.5",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.11.3"
+DESKTOP_EXPECTED_VERSION = "0.11.5"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

@@ -93,7 +93,7 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 - Renomear `person` / `category` / `payment_method` não afeta o histórico (vínculos por `id`)
 - **Pagamento imediato**: gastos em dinheiro, Vale e cartão de débito nascem com todas as parcelas pagas. Pix à vista também. Pix parcelado paga só a parcela do mês de referência. Boleto e crédito nunca nascem pagos (`core.services.auto_payment`; a migração 007 corrigiu os gastos antigos)
 - **Dízimo, oferta e salário líquido** são calculados na hora e nunca gravados. Dízimo = 10% do bruto, arredondado para cima ao centavo. Oferta = percentual sobre (bruto − dízimo), também para cima. Líquido = bruto − dízimo − oferta − descontos (`core.services.person_pay`)
-- **Dízimo e oferta de Vales**: cada Vale marcado com "Considerar no dízimo" / "Considerar na oferta" gera dízimo (10% da recarga vigente no mês) e oferta (percentual da pessoa sobre recarga − dízimo), ambos para cima. Só vale se a pessoa for dizimista / ofertante. Esses valores também saem do líquido, na lista de pessoas, no diálogo e no orçamento do relatório (`core.services.voucher_pay`)
+- **Dízimo e oferta de Vales**: cada Vale marcado com "Considerar no dízimo" / "Considerar na oferta" gera dízimo (10% da recarga vigente no mês) e oferta (percentual da pessoa sobre recarga − dízimo), ambos para cima. Só vale se a pessoa for dizimista / ofertante. Esses valores também saem do líquido, na lista de pessoas, no diálogo e no orçamento do relatório (`core.services.voucher_pay`). Na lista e no diálogo de pessoas a recarga do Vale também **soma** ao líquido (o quanto a pessoa realmente recebe); o relatório não soma, porque já conta o Vale como orçamento separado
 - **Dono e devedor**: uma pessoa pode ter os dois papéis, mas nunca ser dona e devedora do mesmo gasto
 - **Compra recorrente**: de 2 a 60 meses, contando o mês da compra. Não é parcelamento: cada mês vira um gasto 1/1 independente, que pode ser pago, editado ou excluído sozinho. O dia é limitado a 28 para não cair em mês curto. Não combina com parcelas nem com divisão entre devedores
 
@@ -169,9 +169,13 @@ fechamento nem vencimento: o gasto é quitado na data da compra, como no débito
 **Cadastros > Pessoas** lista as pessoas e abre o formulário com nome, papéis ("Membro (pode ser dono)"
 e "Devedor (pode ser devedor)"), salário bruto, descontos, "Dizimista", "Ofertante" e percentual
 de oferta (0 a 100). Dízimo, oferta e salário líquido aparecem recalculados enquanto você digita.
-Ao editar uma pessoa que tem Vales marcados para dízimo/oferta, a seção **Vales** aparece antes do
-salário líquido: uma linha por Vale (apelido) com "Dízimo: R$ …" e "Oferta: R$ …". Esses valores já
-estão descontados no salário líquido.
+Ao editar uma pessoa que tem Vales, a seção **Vales** aparece antes do salário líquido, com todos os
+Vales dela que têm recarga no mês atual (mesmo quem não é dizimista nem ofertante): "Apelido: R$
+recarga" e, embaixo, "Dízimo: R$ …" e "Oferta: R$ …" quando se aplicam. O salário líquido desconta
+esse dízimo e essa oferta e soma a recarga.
+A lista de pessoas tem as colunas **Total Dízimo** e **Total Oferta**: o dízimo e a oferta do salário
+somados aos dos Vales do mês atual. O líquido é bruto − descontos − esses dois totais + recarga dos
+Vales. Mostra "—" para quem não é dizimista (dízimo) ou ofertante (oferta).
 A tabela principal de gastos tem a coluna **Devedor**.
 
 ### Gasto recorrente

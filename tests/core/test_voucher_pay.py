@@ -6,6 +6,8 @@ from core.services.voucher_pay import (
     VoucherPayInput,
     VoucherPayLine,
     net_after_vouchers,
+    total_recharge,
+    voucher_pay_line,
     voucher_pay_lines,
 )
 
@@ -93,3 +95,34 @@ def test_net_after_vouchers_subtracts_tithe_and_offering_of_every_line() -> None
 
 def test_net_after_vouchers_without_lines_is_unchanged() -> None:
     assert net_after_vouchers(Decimal("36651.4"), []) == Decimal("36651.4")
+
+
+# --- voucher_pay_line / total_recharge --------------------------------------
+
+
+def test_single_line_keeps_a_vale_with_nothing_to_pay() -> None:
+    line = voucher_pay_line(_vale(tithe=False, offering=False), True, True, 5)
+
+    assert line == VoucherPayLine("Swile - Alimentação", Decimal("0"), Decimal("0"))
+
+
+def test_single_line_for_someone_with_no_role_is_zero() -> None:
+    assert voucher_pay_line(_vale(), False, False, 5) == VoucherPayLine(
+        "Swile - Alimentação", Decimal("0"), Decimal("0")
+    )
+
+
+def test_single_line_matches_the_filtered_list() -> None:
+    vale = _vale(recharge=12_345)
+
+    assert [voucher_pay_line(vale, True, True, 7)] == voucher_pay_lines([vale], True, True, 7)
+
+
+def test_total_recharge_sums_every_vale_whatever_its_marks() -> None:
+    vales = [_vale("Alelo", 10_000, False, False), _vale("Sodexo", 25_050, True, True)]
+
+    assert total_recharge(vales) == Decimal("35050")
+
+
+def test_total_recharge_without_vales_is_zero() -> None:
+    assert total_recharge([]) == Decimal("0")

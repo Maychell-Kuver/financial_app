@@ -16,6 +16,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.domain import Person
+from core.services.person_pay import PersonPay
 from core.services.voucher_pay import VoucherPayInput
 from db.repositories import PersonRepository, RecordNotFoundError
 from ui.dto import (
@@ -27,10 +28,11 @@ from ui.dto import (
 from ui.formatting import centavos_to_reais_str, exact_centavos_to_reais_str
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.person_validation import validate_person_form
-from ui.viewmodels.voucher_sources import net_salary_with_vouchers, owner_voucher_inputs
+from ui.viewmodels.voucher_sources import owner_voucher_inputs, pay_with_voucher_income
 
 logger = logging.getLogger(__name__)
 
+NOT_APPLICABLE_TEXT: str = "—"
 LOAD_FAILURE_MESSAGE: str = "Não foi possível carregar as pessoas."
 _SAVE_FAILURE_MESSAGE: str = "Não foi possível salvar a pessoa. Nada foi alterado."
 _STATUS_FAILURE_MESSAGE: str = (
@@ -75,15 +77,22 @@ def _log_failure(operation: str, exc: Exception) -> None:
     )
 
 
-def _to_row(person: Person, net: Decimal) -> PersonRow:
+def _total_text(applies: bool, amount: Decimal) -> str:
+    """The total as money, or a dash when the person has no such role."""
+    return exact_centavos_to_reais_str(amount) if applies else NOT_APPLICABLE_TEXT
+
+
+def _to_row(person: Person, pay: PersonPay) -> PersonRow:
     assert person.id is not None  # rows read from the database always have an id
     return PersonRow(
         id=person.id,
         name=person.name,
         type_label=_ROLE_LABELS[(person.can_own, person.can_be_debtor)],
         status_label="Ativa" if person.active else "Inativa",
-        net_salary_text=exact_centavos_to_reais_str(net),
+        net_salary_text=exact_centavos_to_reais_str(pay.net_salary),
         active=person.active,
+        tithe_total_text=_total_text(person.is_tither, pay.tithe),
+        offering_total_text=_total_text(person.is_offerer, pay.offering),
     )
 
 
@@ -133,8 +142,8 @@ class PersonManagementViewModel:
     def list_rows(self) -> list[PersonRow]:
         """All people (active or not) as display rows, ordered by name.
 
-        The net salary already discounts the tithe/offering of the person's
-        Vales, using the recharge in force this month.
+        The net salary discounts the tithe/offering of the person's Vales and
+        adds what the Vales receive, using the recharge in force this month.
 
         Raises:
             PersonLoadError: "Não foi possível carregar as pessoas."
@@ -146,11 +155,11 @@ class PersonManagementViewModel:
         try:
             with unit_of_work(self._session_factory) as session:
                 people = PersonRepository(session).list_people()
-                nets = [
-                    net_salary_with_vouchers(session, person, today.year, today.month)
+                pays = [
+                    pay_with_voucher_income(session, person, today.year, today.month)
                     for person in people
                 ]
-            return [_to_row(person, net) for person, net in zip(people, nets)]
+            return [_to_row(person, pay) for person, pay in zip(people, pays)]
         except Exception as exc:
             _log_failure("list", exc)
             raise PersonLoadError(LOAD_FAILURE_MESSAGE) from exc

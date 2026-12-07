@@ -42,12 +42,18 @@ class VoucherPayLine:
     offering: Decimal
 
 
-def _line_for(
+def voucher_pay_line(
     voucher: VoucherPayInput,
     is_tither: bool,
     is_offerer: bool,
     offering_percent: int,
 ) -> VoucherPayLine:
+    """Dízimo e oferta de um Vale, mesmo quando os dois dão zero.
+
+    Example:
+        >>> voucher_pay_line(VoucherPayInput("Swile", 10_000, False, False), True, True, 5)
+        VoucherPayLine(label='Swile', tithe=Decimal('0'), offering=Decimal('0'))
+    """
     # A marca do Vale só vale se a pessoa também tem o papel (dizimista/ofertante).
     pay = calculate_pay(
         voucher.recharge_centavos,
@@ -76,7 +82,7 @@ def voucher_pay_lines(
         [VoucherPayLine(label='Swile', tithe=Decimal('1000'), offering=Decimal('450'))]
     """
     lines = (
-        _line_for(voucher, is_tither, is_offerer, offering_percent)
+        voucher_pay_line(voucher, is_tither, is_offerer, offering_percent)
         for voucher in vouchers
     )
     return [line for line in lines if line.tithe or line.offering]
@@ -90,3 +96,13 @@ def net_after_vouchers(net_salary: Decimal, lines: Iterable[VoucherPayLine]) -> 
         Decimal('98550')
     """
     return net_salary - sum((line.tithe + line.offering for line in lines), Decimal(0))
+
+
+def total_recharge(vouchers: Iterable[VoucherPayInput]) -> Decimal:
+    """Soma a recarga de todos os Vales, com ou sem marca de dízimo/oferta.
+
+    Example:
+        >>> total_recharge([VoucherPayInput("Swile", 10_000, False, False)])
+        Decimal('10000')
+    """
+    return sum((Decimal(v.recharge_centavos) for v in vouchers), Decimal(0))

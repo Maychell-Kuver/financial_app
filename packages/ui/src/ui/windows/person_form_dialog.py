@@ -23,7 +23,8 @@ from core.services.voucher_pay import (
     VoucherPayInput,
     VoucherPayLine,
     net_after_vouchers,
-    voucher_pay_lines,
+    total_recharge,
+    voucher_pay_line,
 )
 from ui.dto import PersonFormValues, PersonOperationResult
 from ui.formatting import exact_centavos_to_reais_str, reais_str_to_centavos
@@ -47,9 +48,10 @@ def _parse_percent(text: str) -> int | None:
     return value if 0 <= value <= 100 else None
 
 
-def _voucher_block(line: VoucherPayLine) -> str:
-    """Name of the Vale plus only the tithe/offering lines that apply."""
-    rows = [line.label]
+def _voucher_block(voucher: VoucherPayInput, line: VoucherPayLine) -> str:
+    """"<Vale>: R$ recarga", then only the tithe/offering lines that apply."""
+    recharge = exact_centavos_to_reais_str(Decimal(voucher.recharge_centavos))
+    rows = [f"{voucher.label}: {recharge}"]
     if line.tithe:
         rows.append(f"Dízimo: {exact_centavos_to_reais_str(line.tithe)}")
     if line.offering:
@@ -221,17 +223,23 @@ class PersonFormDialog(QDialog):
     def _refresh_vouchers_and_net(
         self, net_salary: Decimal, is_tither: bool, is_offerer: bool
     ) -> None:
-        """Show the Vales section and the net salary already discounting it."""
-        lines = voucher_pay_lines(
-            self._vouchers, is_tither, is_offerer, self._last_percent
-        )
+        """Show every Vale; the net discounts its tithe/offering and adds it."""
+        lines = [
+            voucher_pay_line(voucher, is_tither, is_offerer, self._last_percent)
+            for voucher in self._vouchers
+        ]
         self._show_voucher_lines(lines)
-        net = net_after_vouchers(net_salary, lines)
+        net = net_after_vouchers(net_salary, lines) + total_recharge(self._vouchers)
         self.net_salary_label.setText(exact_centavos_to_reais_str(net))
 
     def _show_voucher_lines(self, lines: list[VoucherPayLine]) -> None:
-        """Fill the Vales section; hide it (and its row label) when empty."""
-        self.vouchers_label.setText("\n\n".join(_voucher_block(line) for line in lines))
+        """Fill the Vales section; hide it (and its row label) without Vales.
+
+        Every Vale is listed, even for someone who is neither a tither nor an
+        offerer: it shows how much the person really receives.
+        """
+        blocks = (_voucher_block(v, line) for v, line in zip(self._vouchers, lines))
+        self.vouchers_label.setText("\n\n".join(blocks))
         self._set_vouchers_row_visible(bool(lines))
 
     def _set_vouchers_row_visible(self, visible: bool) -> None:

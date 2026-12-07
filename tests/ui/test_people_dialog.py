@@ -161,7 +161,9 @@ def test_headers_and_buttons_are_pt_br(
         dialog.table.horizontalHeaderItem(c).text()
         for c in range(dialog.table.columnCount())
     ]
-    assert headers == ["Nome", "Tipo", "Situação", "Salário líquido"]
+    assert headers == [
+        "Nome", "Tipo", "Situação", "Salário líquido", "Total Dízimo", "Total Oferta",
+    ]
     assert dialog.new_button.text() == "Cadastrar"
     assert dialog.edit_button.text() == "Editar"
     assert dialog.deactivate_button.text() == "Desativar"

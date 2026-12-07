@@ -326,6 +326,9 @@ class PersonRow:
     status_label: str  # "Ativa" | "Inativa"
     net_salary_text: str  # via exact_centavos_to_reais_str
     active: bool
+    # Salary + Vale totals; "—" when the person is not a tither / offerer.
+    tithe_total_text: str = "—"
+    offering_total_text: str = "—"
 
 
 @dataclass(frozen=True)

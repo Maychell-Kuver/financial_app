@@ -294,6 +294,8 @@ def test_list_rows_example_with_exact_net_salary(
         status_label="Ativa",
         net_salary_text="R$ 3.550,00",
         active=True,
+        tithe_total_text="R$ 500,00",
+        offering_total_text="R$ 450,00",
     )
 
 
