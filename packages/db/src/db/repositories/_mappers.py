@@ -168,6 +168,7 @@ def expense_to_model(expense: Expense) -> models.Expense:
     return models.Expense(
         id=expense.id,
         group_id=expense.group_id,
+        recurrence_id=expense.recurrence_id,
         name=expense.name,
         total_amount=expense.total_amount,
         purchase_date=purchase,
@@ -191,6 +192,7 @@ def model_to_expense(model: models.Expense) -> Expense:
     return Expense(
         id=model.id,
         group_id=model.group_id,
+        recurrence_id=model.recurrence_id,
         name=model.name,
         total_amount=model.total_amount,
         purchase_date=purchase,

@@ -37,6 +37,9 @@ class Expense:
     # Optional fields — default to None
     id: int | None = field(default=None)
     group_id: int | None = field(default=None)
+    # Links the monthly occurrences of one recurring purchase (None otherwise);
+    # lets "delete this and the following" find its series.
+    recurrence_id: int | None = field(default=None)
     purchase_date: date | None = field(default=None)
     debtor_id: int | None = field(default=None)
     modality: Literal["credit", "debit"] | None = field(default=None)

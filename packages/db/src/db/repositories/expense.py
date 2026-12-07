@@ -40,7 +40,7 @@ class ExpenseRepository:
         model = self._require_model(expense.id)
         updated = expense_to_model(expense)
         for column in (
-            "group_id", "name", "total_amount", "purchase_date", "ref_month",
+            "group_id", "recurrence_id", "name", "total_amount", "purchase_date", "ref_month",
             "ref_year", "person_id", "debtor_id", "category_id",
             "payment_method_id", "modality", "total_installments",
         ):
@@ -101,6 +101,33 @@ class ExpenseRepository:
             .all()
         )
         return [model_to_expense(row) for row in rows]
+
+    def list_by_recurrence_id(self, recurrence_id: int) -> list[Expense]:
+        """Return every expense of one recurring purchase, ordered by id.
+
+        Example:
+            >>> len(ExpenseRepository(session).list_by_recurrence_id(42))
+            12
+        """
+        rows = (
+            self._session.query(ExpenseModel)
+            .filter(ExpenseModel.recurrence_id == recurrence_id)
+            .order_by(ExpenseModel.id)
+            .all()
+        )
+        return [model_to_expense(row) for row in rows]
+
+    def delete(self, expense_id: int) -> None:
+        """Delete one expense row; its installments and payments go first.
+
+        The schema has no cascade, so the caller removes payments and
+        installments before this (a FK error flags a wrong order).
+
+        Raises:
+            RecordNotFoundError: no expense has that id.
+        """
+        self._session.delete(self._require_model(expense_id))
+        self._session.flush()
 
     def count_by_payment_method(self, payment_method_id: int) -> int:
         """Return how many expenses are linked to a payment method.

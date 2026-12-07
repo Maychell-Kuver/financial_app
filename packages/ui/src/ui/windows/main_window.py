@@ -27,18 +27,21 @@ from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
+from ui.windows.delete_flow import DeleteFlow, DeleteQuestions
+from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.people_dialog import PeopleDialog
 from ui.windows.reports_page import ReportsPage
 from ui.windows.vouchers_dialog import VouchersDialog
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
     QHeaderView,
     QMainWindow,
+    QMenu,
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -197,6 +200,7 @@ class MainWindow(QMainWindow):
         vouchers_dialog_factory: _VouchersDialogFactory | None = None,
         categories_dialog_factory: _CategoriesDialogFactory | None = None,
         edit_dialog_factory: _EditDialogFactory | None = None,
+        delete_prompts: DeleteQuestions | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
@@ -209,6 +213,8 @@ class MainWindow(QMainWindow):
         ``categories_dialog_factory`` for "Categorias" (``CategoriesDialog``).
         ``edit_dialog_factory`` builds the edit dialog opened by a double click
         on a table row (an ``ExpenseDialog`` in edit mode by default).
+        ``delete_prompts`` answers the "Apagar gasto" questions (real message
+        boxes by default); tests inject a fake so no modal opens.
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
@@ -228,7 +234,11 @@ class MainWindow(QMainWindow):
         self._edit_dialog_factory = (
             edit_dialog_factory or self._default_edit_dialog_factory
         )
+        self._delete_flow = DeleteFlow(
+            self._session_factory, delete_prompts or DeletePrompts(self)
+        )
         self.selector = MonthSelector(self)
+        self.delete_action = QAction("Apagar gasto", self)
         self.table = self._build_table()
         self.stack = QStackedWidget(self)
         self.nav_bar = BottomNavBar(self)
@@ -244,6 +254,8 @@ class MainWindow(QMainWindow):
         self.nav_bar.tab_selected.connect(self._show_tab)
         self.launch_action.triggered.connect(self._open_expense_dialog)
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
+        self.delete_action.triggered.connect(self._delete_selected_row)
+        self.table.customContextMenuRequested.connect(self._show_context_menu)
         self.cards_action.triggered.connect(self._open_cards_dialog)
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
         self.people_action.triggered.connect(self._open_people_dialog)
@@ -284,6 +296,35 @@ class MainWindow(QMainWindow):
             self._reload(
                 self.selector.selected_year(), self.selector.selected_month()
             )
+
+    def _build_context_menu(self) -> QMenu:
+        """The right-click menu of a table row: just "Apagar gasto"."""
+        menu = QMenu(self.table)
+        menu.addAction(self.delete_action)
+        return menu
+
+    def _show_context_menu(self, position: QPoint) -> None:
+        """Select the row under the cursor, then pop the row menu up there."""
+        row = self.table.rowAt(position.y())
+        if row < 0:
+            return
+        self.table.selectRow(row)
+        self._build_context_menu().exec(self.table.viewport().mapToGlobal(position))
+
+    def _selected_installment_id(self) -> int | None:
+        """The installment id of the selected row, or None without a selection."""
+        rows = self.table.selectionModel().selectedRows()
+        item = self.table.item(rows[0].row(), 0) if rows else None
+        found = item.data(Qt.ItemDataRole.UserRole) if item else None
+        return found if isinstance(found, int) else None
+
+    def _delete_selected_row(self) -> None:
+        """Run the delete questions for the selected row; reload when it changed."""
+        installment_id = self._selected_installment_id()
+        if installment_id is None:
+            return
+        if self._delete_flow.run(installment_id):
+            self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     def _default_cards_dialog_factory(self) -> _Dialog:
         """Build the real cards dialog parented to this window."""
@@ -425,6 +466,12 @@ class MainWindow(QMainWindow):
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # Delete key and right-click both reach "Apagar gasto"; the shortcut only
+        # fires while the table has focus, so typing elsewhere never deletes.
+        self.delete_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
+        self.delete_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        table.addAction(self.delete_action)
+        table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         # Columns fit their text (long names / payment methods were cut off);
         # the last one takes the leftover width so the table fills the window.
         header = table.horizontalHeader()

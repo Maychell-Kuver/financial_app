@@ -30,7 +30,6 @@ from core.services.expense_edit import (
 from db.repositories import (
     ExpenseRepository,
     InstallmentRepository,
-    PaymentMethodRepository,
     PaymentRepository,
 )
 from db.repositories.errors import RecordNotFoundError
@@ -39,6 +38,7 @@ from ui.dto import ExpenseDraft
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_form import ExpenseFormViewModel
 from ui.viewmodels.expense_people_check import check_people
+from ui.viewmodels.expense_protection import protected_installment_ids, reference_of
 
 _SAVE_FAILURE = (
     "Não foi possível salvar a alteração: falha ao gravar no banco de dados."
@@ -107,27 +107,6 @@ def _installment_fields_changed(installment: Installment, draft: ExpenseDraft) -
 def _is_credit(draft: ExpenseDraft) -> bool:
     """Credit-card purchases keep their competence when the due date moves."""
     return draft.payment_method_type == "card" and draft.modality != "debit"
-
-
-def _reference_of(installment: Installment) -> tuple[int, int]:
-    """(month, year) competence, falling back to the due date month."""
-    return (
-        installment.reference_month or installment.due_date.month,
-        installment.reference_year or installment.due_date.year,
-    )
-
-
-def _explained_by_auto_payment(
-    expense: Expense, method_type: str, installment: Installment
-) -> bool:
-    """True when the app itself would have registered this installment as paid."""
-    return is_auto_paid(
-        method_type,
-        expense.modality,
-        expense.total_installments,
-        _reference_of(installment),
-        (expense.ref_month, expense.ref_year),
-    )
 
 
 class ExpenseEditViewModel:
@@ -245,26 +224,11 @@ def _people_changed(expense: Expense, draft: ExpenseDraft) -> bool:
     )
 
 
-def _method_types(session: Session) -> dict[int, str]:
-    """Payment method id -> type, used to read the old method's type."""
-    return {mid: kind for mid, _name, kind in PaymentMethodRepository(session).list_all()}
-
-
 def _protected_ids(
     session: Session, target: EditTarget, installments: list[Installment]
 ) -> frozenset[int]:
     """Ids of installments with payments the auto-payment rule does not explain."""
-    old_type = _method_types(session).get(target.expense.payment_method_id, "")
-    paid = PaymentRepository(session).total_paid_for_installments(
-        [i.id for i in installments if i.id is not None]
-    )
-    return frozenset(
-        i.id
-        for i in installments
-        if i.id is not None
-        and paid.get(i.id, 0) > 0
-        and not _explained_by_auto_payment(target.expense, old_type, i)
-    )
+    return protected_installment_ids(session, target.expense, installments)
 
 
 def _apply_edit(
@@ -468,7 +432,7 @@ def _register_auto_payment(
         draft.payment_method_type,
         expense.modality,
         expense.total_installments,
-        _reference_of(installment),
+        reference_of(installment),
         (expense.ref_month, expense.ref_year),
     )
     if not paid:

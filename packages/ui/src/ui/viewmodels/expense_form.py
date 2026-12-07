@@ -21,6 +21,7 @@ from core.services.due_date import (
     due_date_for_cash_or_pix_or_debit,
 )
 from core.services.expense_split import split_expense
+from core.services.recurrence import new_recurrence_id
 
 from db.repositories import (
     ExpenseRepository,
@@ -695,25 +696,38 @@ class ExpenseFormViewModel:
         """
         assert self._session_factory is not None  # guarded by save()
         first_id = 0
+        recurrence_id = new_recurrence_id()  # one id links every month and part
         with unit_of_work(self._session_factory) as session:
             for step, month_draft in enumerate(expand_recurrence(draft)):
-                month_id = self._persist_month(session, month_draft, step == 0)
+                month_id = self._persist_month(
+                    session, month_draft, step == 0, recurrence_id
+                )
                 first_id = first_id or month_id
         return SaveResult(ok=True, expense_id=first_id)
 
     def _persist_month(
-        self, session: Session, month_draft: ExpenseDraft, allow_auto_payment: bool
+        self,
+        session: Session,
+        month_draft: ExpenseDraft,
+        allow_auto_payment: bool,
+        recurrence_id: int,
     ) -> int:
         """Persist one recurring month: a single expense, or its rateio parts.
 
         Each month of a rateio is its own group (own ``group_id``), so editing
-        one month never touches the others. Returns the first expense id.
+        one month never touches the others; ``recurrence_id`` is what ties the
+        months together for "delete this and the following". Returns the first
+        expense id.
         """
         if month_draft.split:
-            parts = _split_parts_of(month_draft)
+            parts = [
+                replace(part, recurrence_id=recurrence_id)
+                for part in _split_parts_of(month_draft)
+            ]
             return self._persist_parts(session, month_draft, parts, allow_auto_payment)
         preview = self.build_preview(month_draft, month_draft.card)
-        saved = ExpenseRepository(session).add(_draft_to_expense(month_draft))
+        expense = replace(_draft_to_expense(month_draft), recurrence_id=recurrence_id)
+        saved = ExpenseRepository(session).add(expense)
         _persist_installments(session, saved.id, preview, month_draft, allow_auto_payment)
         return saved.id
 

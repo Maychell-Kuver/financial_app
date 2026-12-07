@@ -59,6 +59,36 @@ class InstallmentRepository:
             )
         return model
 
+    def delete(self, installment_id: int) -> None:
+        """Delete one installment row (its payments must be gone already).
+
+        Raises:
+            RecordNotFoundError: no installment has that id.
+        """
+        self._session.delete(self._require_model(installment_id))
+        self._session.flush()
+
+    def delete_by_expense(self, expense_id: int) -> int:
+        """Delete every installment of an expense; return how many were removed."""
+        removed = (
+            self._session.query(InstallmentModel)
+            .filter(InstallmentModel.expense_id == expense_id)
+            .delete(synchronize_session=False)
+        )
+        self._session.flush()
+        return int(removed)
+
+    def renumber(self, installment_id: int, number: int) -> None:
+        """Change only the plan position of an installment.
+
+        Used after a deletion so the survivors stay numbered 1..N.
+
+        Raises:
+            RecordNotFoundError: no installment has that id.
+        """
+        self._require_model(installment_id).number = number
+        self._session.flush()
+
     def list_by_expense(self, expense_id: int) -> list[Installment]:
         """Return every installment belonging to the given expense."""
         rows = (
