@@ -172,6 +172,8 @@ def _pix_dialog(session_factory: sessionmaker[Session]) -> ExpenseDialog:
     today = date.today()
     dialog = ExpenseDialog(session_factory=session_factory)
     _select_combo_by_data(dialog.payment_method_combo, ids["pix_id"])
+    # Combos are alphabetical, so the first category is no longer the plain one.
+    _select_combo_by_data(dialog.category_combo, ids["plain_category"])
     dialog.purchase_date_edit.setText(f"15/{today.month:02d}/{today.year}")
     return dialog
 

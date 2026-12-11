@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import CategoryOperationResult, CategoryRow
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.category_management import (
     CategoryLoadError,
     CategoryManagementViewModel,
@@ -99,6 +100,7 @@ class CategoriesDialog(QDialog):
             self.status_label.setText(str(exc))
             return
         self.status_label.setText("")
+        rows = sorted_alphabetically(rows, label=lambda row: row.name)
         self._fill_table(rows)
         fit_dialog_to_table(self, self.table)
         self._rows = rows

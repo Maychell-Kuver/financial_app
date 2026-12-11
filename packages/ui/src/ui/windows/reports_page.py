@@ -20,6 +20,7 @@ from ui.viewmodels.month_report import (
     MonthReportViewModel,
     ReportGrouping,
 )
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import color_of_slice
 from ui.widgets.debtor_table import DebtorTable
@@ -92,7 +93,8 @@ class ReportsPage(QWidget):
     def _build_group_combo(self) -> QComboBox:
         """Create the "Agrupar por" combo, keyed by ``ReportGrouping``."""
         combo = QComboBox(self)
-        for text, grouping, _header in _GROUP_OPTIONS:
+        options = sorted_alphabetically(_GROUP_OPTIONS, label=lambda option: option[0])
+        for text, grouping, _header in options:
             combo.addItem(text, grouping)
         return combo
 
@@ -102,7 +104,8 @@ class ReportsPage(QWidget):
 
     def _on_grouping_changed(self) -> None:
         """Slot for the combo: relabel the legend's first column and reload."""
-        header = _GROUP_OPTIONS[self.group_combo.currentIndex()][2]
+        # Looked up by grouping, not by position: the combo is sorted A-Z.
+        header = next(h for _, grouping, h in _GROUP_OPTIONS if grouping == self._grouping())
         self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
         self.reload()
 

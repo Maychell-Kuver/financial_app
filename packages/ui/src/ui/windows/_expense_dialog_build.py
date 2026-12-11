@@ -19,6 +19,7 @@ from ui.dto import (
     PersonRef,
 )
 from ui.formatting import br_to_date, reais_str_to_centavos
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.expense_recurrence import (
     MAX_RECURRENCE_MONTHS,
     MIN_RECURRENCE_MONTHS,
@@ -83,31 +84,36 @@ def _fill_ref_combo(combo: QComboBox, items: list[tuple[str, int]]) -> None:
         combo.addItem(label, value)
 
 
+def _sorted_refs(items: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """(label, id) pairs in alphabetical order of the label."""
+    return sorted_alphabetically(items, label=lambda pair: pair[0])
+
+
 def _build_person_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
     """Create the owner combo (active members only) keyed by person id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.owners])
+    _fill_ref_combo(combo, _sorted_refs([(p.name, p.id) for p in refs.owners]))
     return combo
 
 
 def _build_category_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
     """Create the category combo keyed by category id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(c.name, c.id) for c in refs.categories])
+    _fill_ref_combo(combo, _sorted_refs([(c.name, c.id) for c in refs.categories]))
     return combo
 
 
 def _build_payment_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
     """Create the payment-method combo keyed by payment-method id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(m.name, m.id) for m in refs.payment_methods])
+    _fill_ref_combo(combo, _sorted_refs([(m.name, m.id) for m in refs.payment_methods]))
     return combo
 
 
 def _build_debtor_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
     """Create the debtor combo (active debtors only) keyed by person id."""
     combo = QComboBox(dialog)
-    _fill_ref_combo(combo, [(p.name, p.id) for p in refs.debtors])
+    _fill_ref_combo(combo, _sorted_refs([(p.name, p.id) for p in refs.debtors]))
     return combo
 
 

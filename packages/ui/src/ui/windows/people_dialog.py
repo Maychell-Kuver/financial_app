@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import PersonOperationResult, PersonRow
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.person_management import (
     PersonLoadError,
     PersonManagementViewModel,
@@ -118,6 +119,7 @@ class PeopleDialog(QDialog):
             self.status_label.setText(str(exc))
             return
         self.status_label.setText("")
+        rows = sorted_alphabetically(rows, label=lambda row: row.name)
         self._fill_table(rows)
         fit_dialog_to_table(self, self.table)
         self._rows = rows

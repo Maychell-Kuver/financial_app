@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from ui.dto import RechargeEditMode, VoucherFormValues, VoucherOperationResult, VoucherRow
 from ui.formatting import centavos_to_reais_str
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.voucher_management import VoucherManagementViewModel
 from ui.windows._card_style import apply_minimum_font
 
@@ -79,11 +80,12 @@ class VoucherFormDialog(QDialog):
         # (is_tither, is_offerer) per owner id; an owner kept only because the
         # Vale already belongs to them (inactive) is absent, so no question shows.
         self._owner_roles = {o.id: (o.is_tither, o.is_offerer) for o in owners}
-        for owner in owners:
-            combo.addItem(owner.name, owner.id)
+        entries = [(owner.name, owner.id) for owner in owners]
         voucher = self._voucher
-        if voucher is not None and combo.findData(voucher.owner_id) < 0:
-            combo.addItem(voucher.owner_name, voucher.owner_id)
+        if voucher is not None and voucher.owner_id not in self._owner_roles:
+            entries.append((voucher.owner_name, voucher.owner_id))
+        for name, owner_id in sorted_alphabetically(entries, label=lambda e: e[0]):
+            combo.addItem(name, owner_id)
         return combo
 
     def _build_mode_combo(self) -> QComboBox | None:

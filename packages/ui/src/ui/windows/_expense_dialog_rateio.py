@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QListWidget, QListWidgetItem
 
+from ui.sorting import sorted_alphabetically
+
 if TYPE_CHECKING:
     from ui.windows._expense_dialog_build import DialogReferences
     from ui.windows.expense_dialog import ExpenseDialog
@@ -67,7 +69,7 @@ def _add_person(
 
 
 def refresh_participants(dialog: "ExpenseDialog", refs: "DialogReferences") -> None:
-    """Rebuild the list: selected owner (checked) first, then the other debtors.
+    """Rebuild the list: selected owner (checked) first, then the other debtors A-Z.
 
     A debtor checked before the rebuild stays checked. The owner is never listed
     twice when the same person also holds the debtor role. Signals are blocked
@@ -79,7 +81,7 @@ def refresh_participants(dialog: "ExpenseDialog", refs: "DialogReferences") -> N
     dialog.split_list.clear()
     if owner_id is not None:
         _add_person(dialog.split_list, owner_id, dialog.person_combo.currentText(), True)
-    for debtor in refs.debtors:
+    for debtor in sorted_alphabetically(refs.debtors, label=lambda d: d.name):
         if debtor.id != owner_id:
             _add_person(dialog.split_list, debtor.id, debtor.name, debtor.id in keep)
     dialog.split_list.blockSignals(False)

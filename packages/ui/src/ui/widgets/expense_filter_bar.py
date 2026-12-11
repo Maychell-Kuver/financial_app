@@ -22,6 +22,7 @@ from ui.expense_filter import (
     empty_message,
     is_active,
 )
+from ui.sorting import sorted_alphabetically
 
 _ALL_LABEL = "Todos"
 _CLEAR_LABEL = "Limpar filtros"
@@ -149,9 +150,10 @@ def _refill(combo: QComboBox, available: tuple[str, ...], chosen: str | None) ->
     """Reset one combo to "Todos" + ``available`` and select ``chosen`` silently."""
     combo.blockSignals(True)
     combo.clear()
-    combo.addItem(_ALL_LABEL)
-    combo.addItems(list(available))
+    entries = list(available)
     if chosen is not None and chosen not in available:
-        combo.addItem(chosen)
+        entries.append(chosen)
+    combo.addItem(_ALL_LABEL)  # "Todos" stays on top; the rest is A-Z
+    combo.addItems(sorted_alphabetically(entries))
     combo.setCurrentIndex(0 if chosen is None else combo.findText(chosen))
     combo.blockSignals(False)

@@ -5,10 +5,10 @@ needs no database access: the window keeps the period's rows and re-applies the
 filter whenever the user changes a combo or the month.
 """
 
-import unicodedata
 from dataclasses import dataclass, fields
 
 from ui.dto import InstallmentRow
+from ui.sorting import alpha_key
 
 # Field label shown to the user, in the order the filter bar lays them out.
 _FIELD_LABELS: tuple[tuple[str, str], ...] = (
@@ -67,15 +67,9 @@ def apply_filter(
     return [row for row in rows if _matches(row, chosen)]
 
 
-def _alphabetical_key(text: str) -> str:
-    """Sort key ignoring case and accents, so "Ágora" sorts with the A's."""
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
-
-
 def _sorted_distinct(values: list[str]) -> tuple[str, ...]:
-    """Distinct non-blank values in alphabetical order."""
-    return tuple(sorted({v for v in values if v}, key=_alphabetical_key))
+    """Distinct non-blank values in alphabetical order ("Ágora" sorts with the A's)."""
+    return tuple(sorted({v for v in values if v}, key=alpha_key))
 
 
 def filter_options(rows: list[InstallmentRow]) -> FilterOptions:

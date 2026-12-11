@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import VoucherRow
 from ui.formatting import centavos_to_reais_str
+from ui.sorting import sorted_alphabetically
 from ui.viewmodels.voucher_management import VoucherLoadError, VoucherManagementViewModel
 from ui.windows._card_style import apply_minimum_font
 from ui.windows._table_fit import fit_dialog_to_table, install_table_fit
@@ -115,6 +116,7 @@ class VouchersDialog(QDialog):
             self.status_label.setText(str(exc))
             return
         self.status_label.setText("")
+        rows = sorted_alphabetically(rows, label=lambda row: row.nickname)
         self._fill_table(rows)
         fit_dialog_to_table(self, self.table)
         self._rows = rows
