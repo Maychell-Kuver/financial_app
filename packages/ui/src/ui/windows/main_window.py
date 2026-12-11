@@ -21,9 +21,11 @@ from db.session import create_db_engine, create_session_factory
 
 from ui.appearance import apply_row_stripes
 from ui.dto import InstallmentRow
+from ui.expense_filter import apply_filter, filter_options
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.bottom_nav_bar import BottomNavBar
+from ui.widgets.expense_filter_bar import ExpenseFilterBar
 from ui.widgets.month_selector import MonthSelector
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
@@ -241,6 +243,9 @@ class MainWindow(QMainWindow):
             self._session_factory, delete_prompts or DeletePrompts(self)
         )
         self.selector = MonthSelector(self)
+        self.filter_bar = ExpenseFilterBar(self)
+        # The loaded month's rows; the filter re-applies to them in memory.
+        self._period_rows: list[InstallmentRow] = []
         self.delete_action = QAction("Apagar gasto", self)
         self.table = self._build_table()
         self.stack = QStackedWidget(self)
@@ -254,6 +259,7 @@ class MainWindow(QMainWindow):
         self._build_layout()
         self._build_menu_bar()
         self.selector.period_changed.connect(self._reload)
+        self.filter_bar.filter_changed.connect(self._on_filter_changed)
         self.nav_bar.tab_selected.connect(self._show_tab)
         self.launch_action.triggered.connect(self._open_expense_dialog)
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
@@ -490,6 +496,7 @@ class MainWindow(QMainWindow):
         expenses_page = QWidget(self)
         page_layout = QVBoxLayout(expenses_page)
         page_layout.addWidget(self.selector)
+        page_layout.addWidget(self.filter_bar)
         page_layout.addWidget(self.table)
         self.stack.addWidget(expenses_page)
         self.stack.addWidget(self.reports_page)
@@ -507,9 +514,22 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(index)
 
     def _reload(self, year: int, month: int) -> None:
-        """Reload the table with the installments for the given period."""
-        rows = self._rows_for_period(year, month)
-        self._fill_table(rows)
+        """Reload the period's rows, keeping the chosen filter (even if empty)."""
+        self._period_rows = self._rows_for_period(year, month)
+        chosen = self.filter_bar.current_filter()
+        self.filter_bar.set_options(filter_options(self._period_rows), chosen)
+        self._refresh_table()
+
+    def _on_filter_changed(self, _chosen: object) -> None:
+        """Slot for the filter bar: refilter the loaded rows, no database read."""
+        self._refresh_table()
+
+    def _refresh_table(self) -> None:
+        """Show the loaded rows that pass the filter, plus the result summary."""
+        chosen = self.filter_bar.current_filter()
+        shown = apply_filter(self._period_rows, chosen)
+        self._fill_table(shown)
+        self.filter_bar.set_result_count(len(shown), len(self._period_rows), chosen)
 
     def _rows_for_period(self, year: int, month: int) -> list[InstallmentRow]:
         """Read the period's installment rows in a short-lived read session."""
