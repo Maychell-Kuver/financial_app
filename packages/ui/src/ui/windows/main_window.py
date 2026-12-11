@@ -22,17 +22,20 @@ from db.session import create_db_engine, create_session_factory
 from ui.appearance import apply_row_stripes
 from ui.dto import InstallmentRow
 from ui.expense_filter import apply_filter, filter_options
+from ui.expense_sort import SortState
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.expense_filter_bar import ExpenseFilterBar
 from ui.widgets.month_selector import MonthSelector
+from ui.widgets.sort_header import SortHeaderView
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
 from ui.windows.delete_flow import DeleteFlow, DeleteQuestions
 from ui.windows._expense_form_memory import ExpenseFormMemory
 from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
+from ui.windows._table_sorter import TableSorter
 from ui.windows.people_dialog import PeopleDialog
 from ui.windows.reports_page import ReportsPage
 from ui.windows.vouchers_dialog import VouchersDialog
@@ -248,6 +251,8 @@ class MainWindow(QMainWindow):
         self._period_rows: list[InstallmentRow] = []
         self.delete_action = QAction("Apagar gasto", self)
         self.table = self._build_table()
+        # Header clicks sort the table; the window re-renders through the filter.
+        self._sorter = TableSorter(self.table, self._refresh_table)
         self.stack = QStackedWidget(self)
         self.nav_bar = BottomNavBar(self)
         self.reports_page = ReportsPage(self._session_factory, parent=self)
@@ -270,6 +275,11 @@ class MainWindow(QMainWindow):
         self.people_action.triggered.connect(self._open_people_dialog)
         self.categories_action.triggered.connect(self._open_categories_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
+
+    @property
+    def sort_state(self) -> SortState:
+        """The columns the user chose to sort by, in priority order (() = default)."""
+        return self._sorter.state
 
     def _default_dialog_factory(self) -> _Dialog:
         """Build the real expense dialog parented to this window."""
@@ -472,6 +482,7 @@ class MainWindow(QMainWindow):
     def _build_table(self) -> QTableWidget:
         """Create the installments table with its pt-BR column headers."""
         table = QTableWidget(0, len(_COLUMN_HEADERS), self)
+        table.setHorizontalHeader(SortHeaderView(table))  # paints the sort arrows
         table.setHorizontalHeaderLabels(list(_COLUMN_HEADERS))
         # A double click opens the edit dialog, so the cell's inline editor is off.
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -527,7 +538,7 @@ class MainWindow(QMainWindow):
     def _refresh_table(self) -> None:
         """Show the loaded rows that pass the filter, plus the result summary."""
         chosen = self.filter_bar.current_filter()
-        shown = apply_filter(self._period_rows, chosen)
+        shown = self._sorter.sort(apply_filter(self._period_rows, chosen))
         self._fill_table(shown)
         self.filter_bar.set_result_count(len(shown), len(self._period_rows), chosen)
 

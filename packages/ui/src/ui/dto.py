@@ -162,6 +162,11 @@ class InstallmentRow:
     # display value of a row stays what the existing comparisons check.
     expense_id: int | None = field(default=None, compare=False)
     installment_id: int | None = field(default=None, compare=False)
+    # Real values behind the display texts, for click-to-sort ("R$ 1.000" or
+    # "10/01/2027" sort wrong as text). Also outside equality.
+    amount_cents: int = field(default=0, compare=False)
+    due_date: date | None = field(default=None, compare=False)
+    installment_number: int = field(default=0, compare=False)
 
 
 @dataclass(frozen=True)

@@ -109,6 +109,11 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 ### Gastos
 
 - Tabela com filtros: mês/ano, cartão, pessoa/devedor, status pago/pendente
+- Ordenação: a tabela abre ordenada por vencimento (crescente). Cada clique no cabeçalho de uma
+  coluna alterna crescente (▲), decrescente (▼) e sem critério; no 3º clique volta ao padrão.
+  Várias colunas combinam na ordem em que foram clicadas (o cabeçalho mostra ▲1, ▼2…).
+  Ordena por valor real (data, centavos, nº da parcela, texto sem acento/caixa; Status:
+  Vencido, Pendente, Pago) e mantém o critério ao trocar de mês, filtrar ou editar
 - Botões: + Novo gasto, ✓ Registrar pagamento, ✏️ Editar, 🗑️ Excluir
 - Formulário com campos dinâmicos:
   - categoria exige devedor → campo devedor aparece

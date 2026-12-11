@@ -57,16 +57,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for the new-expense dialog prefilled with the last save,
 # plus a PATCH bump of ui so the report shows one unused slice per Vale,
 # plus a MINOR bump of ui/desktop for the multi-field filter of the expenses table,
-# plus a MINOR bump of ui for alphabetical selection lists and registration tables.
+# plus a MINOR bump of ui for alphabetical selection lists and registration tables,
+# plus a MINOR bump of ui/desktop for click-to-sort columns in the expenses table.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.14.0",
     "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.33.0",
-    "apps/desktop/pyproject.toml": "0.12.0",
+    "packages/ui/pyproject.toml": "0.34.0",
+    "apps/desktop/pyproject.toml": "0.13.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.12.0"
+DESKTOP_EXPECTED_VERSION = "0.13.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:
