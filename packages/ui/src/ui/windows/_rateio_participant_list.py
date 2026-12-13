@@ -10,7 +10,7 @@ from math import ceil
 
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QListView, QListWidget, QStyle, QWidget
+from PySide6.QtWidgets import QListView, QListWidget, QListWidgetItem, QStyle, QWidget
 
 RATEIO_COLUMNS: int = 2
 RATEIO_MAX_VISIBLE_ROWS: int = 8  # 16 people before the list scrolls
@@ -49,6 +49,25 @@ class RateioParticipantList(QListWidget):
         self.setWrapping(True)
         self.setResizeMode(QListView.ResizeMode.Adjust)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._state_at_press: Qt.CheckState | None = None
+        self.itemPressed.connect(self._remember_state)
+        self.itemClicked.connect(self._toggle_when_name_clicked)
+
+    def _remember_state(self, item: QListWidgetItem) -> None:
+        """Save the check state before Qt handles the click."""
+        self._state_at_press = item.checkState()
+
+    def _toggle_when_name_clicked(self, item: QListWidgetItem) -> None:
+        """Make a click on the name toggle the person, like a click on the box.
+
+        Qt already toggles clicks on the box itself before ``itemClicked``
+        fires. So the item is toggled here only when its state did not change,
+        which means the click landed on the name.
+        """
+        if item.checkState() != self._state_at_press:
+            return
+        checked = item.checkState() == Qt.CheckState.Checked
+        item.setCheckState(Qt.CheckState.Unchecked if checked else Qt.CheckState.Checked)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         """Keep each grid cell at half of the new usable width."""

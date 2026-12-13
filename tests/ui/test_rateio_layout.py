@@ -6,8 +6,15 @@ rows without scrolling, and the dialog grows/shrinks when the rateio is toggled.
 """
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QListView
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import (
+    QListView,
+    QListWidget,
+    QListWidgetItem,
+    QStyle,
+    QStyleOptionViewItem,
+)
 from sqlalchemy.orm import Session, sessionmaker
 
 from tests.ui.person_support import seed_person
@@ -217,6 +224,70 @@ def test_rows_refit_when_the_font_grows_after_the_list_is_built(
     _settle(dialog)
 
     assert dialog.split_list.verticalScrollBar().maximum() == 0
+    dialog.close()
+
+
+def _indicator_center(people: QListWidget, item: QListWidgetItem) -> QPoint:
+    """Center of the item's check box, as the current style draws it."""
+    option = QStyleOptionViewItem()
+    people.initViewItemOption(option)
+    option.rect = people.visualItemRect(item)
+    option.features |= QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
+    element = QStyle.SubElement.SE_ItemViewItemCheckIndicator
+    return people.style().subElementRect(element, option, people).center()
+
+
+def _name_point(people: QListWidget, item: QListWidgetItem) -> QPoint:
+    """A point over the person's name, right of the check box."""
+    rect = people.visualItemRect(item)
+    indicator_right = _indicator_center(people, item).x() + 12
+    return QPoint(indicator_right + 8, rect.center().y())
+
+
+def _click(people: QListWidget, point: QPoint) -> None:
+    QTest.mouseClick(people.viewport(), Qt.MouseButton.LeftButton, pos=point)
+
+
+def test_clicking_the_name_toggles_the_person(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)
+    people = dialog.split_list
+    item = people.item(1)
+
+    _click(people, _name_point(people, item))
+    checked_after_one = item.checkState()
+    _click(people, _name_point(people, item))
+
+    assert checked_after_one == Qt.CheckState.Checked
+    assert item.checkState() == Qt.CheckState.Unchecked
+    dialog.close()
+
+
+def test_clicking_the_box_toggles_only_once(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)
+    people = dialog.split_list
+    item = people.item(1)
+
+    _click(people, _indicator_center(people, item))
+
+    assert item.checkState() == Qt.CheckState.Checked
+    dialog.close()
+
+
+def test_clicking_the_name_refreshes_the_split_preview(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)
+    dialog.amount_edit.setText("90,00")
+    people = dialog.split_list
+    item = people.item(1)
+
+    _click(people, _name_point(people, item))
+
+    assert item.text() in dialog.preview_label.text()
     dialog.close()
 
 
