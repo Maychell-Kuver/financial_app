@@ -88,7 +88,7 @@ def _window_with_a_saved_expense(
     result = ExpenseFormViewModel(session_factory).save(edit_draft(refs, "pix"))
     assert result.ok, result.errors
     window = MainWindow(session_factory=session_factory)
-    assert window.filter_bar.total_label.text() != ""
+    assert window.filter_bar.summary_label.text() != ""
     return window
 
 

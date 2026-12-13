@@ -14,6 +14,13 @@ from ui.sorting import alpha_key
 # Order the totals breakdown lists the statuses in (most urgent first).
 _STATUS_ORDER: tuple[str, ...] = ("Vencido", "Pendente", "Pago")
 
+# Plural used in the totals text, e.g. "R$ 5,00 pendentes".
+_STATUS_PLURAL: dict[str, str] = {
+    "Vencido": "vencidos",
+    "Pendente": "pendentes",
+    "Pago": "pagos",
+}
+
 # Field label shown to the user, in the order the filter bar lays them out.
 _FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("payment_method", "Forma de pagamento"),
@@ -141,14 +148,21 @@ def summarize_totals(rows: list[InstallmentRow]) -> TotalsSummary:
 
 
 def format_totals(summary: TotalsSummary) -> str:
-    """Render the summary as the filter bar's total text.
+    """Render the money of the summary: the total and the per-status amounts.
+
+    Statuses keep the ``by_status`` order and the ones with zero amount are
+    left out. The count of expenses is added by the filter bar, not here.
 
     Example:
         >>> format_totals(TotalsSummary(1_000, (("Pago", 1_000),)))
-        'Total: R$ 10,00 (Pago R$ 10,00)'
+        'R$ 10,00 (R$ 10,00 pagos)'
     """
-    text = f"Total: {centavos_to_reais_str(summary.total_cents)}"
-    if not summary.by_status:
+    text = centavos_to_reais_str(summary.total_cents)
+    parts = [
+        f"{centavos_to_reais_str(cents)} {_STATUS_PLURAL.get(status, status)}"
+        for status, cents in summary.by_status
+        if cents != 0
+    ]
+    if not parts:
         return text
-    parts = [f"{s} {centavos_to_reais_str(c)}" for s, c in summary.by_status]
-    return f"{text} ({' · '.join(parts)})"
+    return f"{text} ({' e '.join(parts)})"

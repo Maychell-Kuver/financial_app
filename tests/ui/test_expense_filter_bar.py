@@ -1,5 +1,9 @@
 """ExpenseFilterBar: four combos, a result summary and the clear link."""
 
+import pytest
+from PySide6.QtCore import Qt
+
+
 from ui.expense_filter import (
     ExpenseFilter,
     FilterOptions,
@@ -95,11 +99,20 @@ def test_clear_link_shows_with_a_filter_and_resets_everything(qt_app: object) ->
 
 def test_summary_counts_shown_and_total(qt_app: object) -> None:
     bar, _ = _bar(qt_app)
-
     bar.set_result_count(5, 23, ExpenseFilter(status="Pago"))
+    bar.set_totals(TotalsSummary(15_000, (("Pago", 15_000),)))
+    assert bar.summary_label.text() == "5 de 23 gastos - R$ 150,00 (R$ 150,00 pagos)"
 
-    assert bar.summary_label.text() == "Mostrando 5 de 23 gastos"
 
+def test_summary_is_the_same_when_totals_arrive_before_the_count(
+    qt_app: object,
+) -> None:
+    bar, _ = _bar(qt_app)
+    bar.set_totals(TotalsSummary(100_000, (("Pendente", 50_000), ("Pago", 50_000))))
+    bar.set_result_count(50, 50, ExpenseFilter())
+    assert bar.summary_label.text() == (
+        "50 de 50 gastos - R$ 1.000,00 (R$ 500,00 pendentes e R$ 500,00 pagos)"
+    )
 
 def test_summary_explains_when_nothing_matches(qt_app: object) -> None:
     bar, _ = _bar(qt_app)
@@ -113,28 +126,16 @@ def test_summary_explains_when_nothing_matches(qt_app: object) -> None:
 
 def test_zero_rows_without_a_filter_is_not_a_filter_message(qt_app: object) -> None:
     bar, _ = _bar(qt_app)
-
     bar.set_result_count(0, 0, ExpenseFilter())
-
-    assert bar.summary_label.text() == "Mostrando 0 de 0 gastos"
-
-
-def test_set_totals_fills_the_total_label(qt_app: object) -> None:
-    bar, _ = _bar(qt_app)
-
-    bar.set_totals(TotalsSummary(15_000, (("Pago", 15_000),)))
-
-    assert bar.total_label.text() == "Total: R$ 150,00 (Pago R$ 150,00)"
+    bar.set_totals(TotalsSummary(0, ()))
+    assert bar.summary_label.text() == "0 de 0 gastos - R$ 0,00"
 
 
-def test_set_totals_leaves_the_summary_untouched(qt_app: object) -> None:
+def test_set_totals_keeps_the_count_in_the_summary(qt_app: object) -> None:
     bar, _ = _bar(qt_app)
     bar.set_result_count(5, 23, ExpenseFilter(status="Pago"))
-
     bar.set_totals(TotalsSummary(0, ()))
-
-    assert bar.summary_label.text() == "Mostrando 5 de 23 gastos"
-    assert bar.total_label.text() == "Total: R$ 0,00"
+    assert bar.summary_label.text() == "5 de 23 gastos - R$ 0,00"
 
 # 99_999_999 centavos = R$ 999.999,99 in each status: the widest text the bar can show.
 _LONG_SUMMARY = TotalsSummary(
@@ -147,42 +148,59 @@ _SHORT_SUMMARY = TotalsSummary(0, ())
 
 def test_a_long_total_does_not_widen_the_bar(qt_app: object) -> None:
     bar, _ = _bar(qt_app)
-
+    bar.set_result_count(50, 50, ExpenseFilter())
     bar.set_totals(_SHORT_SUMMARY)
     short_width = bar.minimumSizeHint().width()
     bar.set_totals(_LONG_SUMMARY)
-
-    assert bar.total_label.text() == _LONG_TOTAL
+    assert bar.summary_label.text() == f"50 de 50 gastos - {_LONG_TOTAL}"
     assert bar.minimumSizeHint().width() == short_width
 
 
-def test_total_sits_right_of_the_combos_and_summary_below(qt_app: object) -> None:
+def _shown_bar_with_filter(qt_app: object) -> ExpenseFilterBar:
     bar, _ = _bar(qt_app)
     bar.payment_combo.setCurrentIndex(bar.payment_combo.findText("Pix"))
     bar.set_result_count(1, 3, ExpenseFilter(payment_method="Pix"))
     bar.set_totals(TotalsSummary(15_000, (("Pago", 15_000),)))
+    bar.resize(1000, bar.sizeHint().height())
     bar.show()
     qt_app.processEvents()  # type: ignore[attr-defined]
+    return bar
 
-    combo = bar.payment_combo
-    combo_top = combo.mapTo(bar, combo.rect().topLeft()).y()
-    combo_bottom = combo.mapTo(bar, combo.rect().bottomLeft()).y()
-    total_top = bar.total_label.mapTo(bar, bar.total_label.rect().topLeft()).y()
-    total_center = total_top + bar.total_label.height() // 2
-    assert combo_top <= total_center <= combo_bottom, (
-        f"total center={total_center} is outside the combo row {combo_top}..{combo_bottom}"
-    )
 
-    status = bar.status_combo
-    status_right = status.mapTo(bar, status.rect().topRight()).x()
-    total_left = bar.total_label.mapTo(bar, bar.total_label.rect().topLeft()).x()
-    assert total_left >= status_right, (
-        f"total left={total_left} overlaps the last combo right edge={status_right}"
-    )
+def _top(bar: ExpenseFilterBar, widget: object) -> int:
+    return widget.mapTo(bar, widget.rect().topLeft()).y()  # type: ignore[attr-defined]
 
-    for widget in (bar.summary_label, bar.clear_button):
-        top = widget.mapTo(bar, widget.rect().topLeft()).y()
-        assert top >= combo_bottom, (
-            f"{widget.objectName() or type(widget).__name__} top={top} "
-            f"is above combo bottom={combo_bottom}"
-        )
+
+def test_total_label_is_gone_from_the_combo_row(qt_app: object) -> None:
+    bar = _shown_bar_with_filter(qt_app)
+    total_label = getattr(bar, "total_label", None)
+    assert total_label is None or not total_label.isVisible()
+
+
+def test_summary_is_one_left_aligned_line_on_the_second_row(qt_app: object) -> None:
+    bar = _shown_bar_with_filter(qt_app)
+    combo_bottom = bar.payment_combo.mapTo(bar, bar.payment_combo.rect().bottomLeft()).y()
+    label = bar.summary_label
+    assert _top(bar, label) >= combo_bottom
+    assert label.mapTo(bar, label.rect().topLeft()).x() <= 30
+    assert label.alignment() & Qt.AlignmentFlag.AlignLeft
+    assert not label.wordWrap()  # one line, never wrapped
+
+
+def test_clear_link_is_at_the_right_end_of_the_second_row(qt_app: object) -> None:
+    bar = _shown_bar_with_filter(qt_app)
+    button, label = bar.clear_button, bar.summary_label
+    assert button.isVisible()
+    assert _top(bar, button) == pytest.approx(_top(bar, label), abs=label.height())
+    right = button.mapTo(bar, button.rect().topRight()).x()
+    assert bar.width() - right <= 30, f"clear right={right}, bar width={bar.width()}"
+    label_right = label.mapTo(bar, label.rect().topRight()).x()
+    assert label_right <= button.mapTo(bar, button.rect().topLeft()).x()
+
+
+def test_clear_link_is_not_shown_without_a_filter(qt_app: object) -> None:
+    bar, _ = _bar(qt_app)
+    bar.set_result_count(3, 3, ExpenseFilter())
+    bar.show()
+    qt_app.processEvents()  # type: ignore[attr-defined]
+    assert not bar.clear_button.isVisible()

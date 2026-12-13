@@ -85,6 +85,24 @@ Fix the main window opening at its minimum size instead of maximized. The filter
     - Ask the user to run `uv run financas` and confirm the window is maximized and the total appears at the right of the combo row, not squeezed
     - _Requirements: 2.1_
 
+- [ ] 6. Follow-up: one-line result summary on the left, clear link on the right (user feedback on 5.4)
+  - [ ] 6.1 Write the tests for the one-line summary (RED)
+    - User-approved assertion changes. Target text, for example: `50 de 50 gastos - R$ 1.000,00 (R$ 500,00 pagos e R$ 500,00 pendentes)`: count, total, then the per-status amounts in parentheses joined with " e ". Read `ui/expense_filter.py` (`format_totals`, `TotalsSummary`) and the existing tests first, keep the status order and the Vencido status, and omit statuses with zero amount. Update only the assertions that check the old text format, and say which ones changed
+    - In `tests/ui/test_expense_filter_bar.py`, add tests: the count and total appear in one label (`summary_label`) on the second row, left aligned; `total_label` no longer sits in the combo row (it is removed or hidden, whichever the design keeps simplest); `clear_button` is at the right end of the second row and visible only when a filter is active; the long-total width tests still pass (the long text must not raise the bar's or the window's minimum width)
+    - In `tests/test_versions.py`, change the `packages/ui` pin from 0.36.2 to 0.36.3 and extend the history comment
+    - Run `uv run pytest` and confirm only these new or updated tests fail, for the right reason
+    - _Requirements: 2.2, 3.5_
+  - [ ] 6.2 Implement the one-line summary (GREEN)
+    - In `packages/ui/src/ui/widgets/expense_filter_bar.py` and `ui/expense_filter.py` (read both fully first), build the single text, show it in `summary_label` on the second row with size policy `Ignored` horizontally and no word wrap, keep `clear_button` at the right end, and remove the total label from the combo row. Keep existing comments and update docstrings. Fix callers in `main_window.py` if needed
+    - Run `uv run pytest tests/ui` and confirm it passes
+    - _Requirements: 2.1, 2.2, 2.3, 3.1_
+  - [ ] 6.3 Bump the ui version and run the full suite
+    - Change `version` in `packages/ui/pyproject.toml` from 0.36.2 to 0.36.3, run `uv sync`, then `uv run pytest` and confirm everything passes
+    - _Requirements: 3.5_
+  - [ ] 6.4 Manual check on Windows
+    - Ask the user to run `uv run financas` and confirm the layout
+    - _Requirements: 2.1_
+
 ## Notes
 
 - Tasks run in order. The whole RED (tasks 1 and 2) comes before any production code, as the project TDD rule requires.

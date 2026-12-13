@@ -77,7 +77,7 @@ def test_filtering_by_payment_method_reduces_the_rows(
     _pick(window.filter_bar.payment_combo, "Pix")
 
     assert _names(window) == ["Compra pix"]
-    assert window.filter_bar.summary_label.text() == "Mostrando 1 de 2 gastos"
+    assert window.filter_bar.summary_label.text().startswith("1 de 2 gastos - R$ 90,00 (")
 
 
 def test_two_filters_are_combined(
@@ -172,7 +172,7 @@ def test_total_without_a_filter_is_the_whole_month(
 
     window = _window(session_factory)
 
-    assert window.filter_bar.total_label.text().startswith("Total: R$ 180,00 (")
+    assert window.filter_bar.summary_label.text().startswith("2 de 2 gastos - R$ 180,00 (")
 
 
 def test_total_follows_the_filter(
@@ -184,9 +184,9 @@ def test_total_follows_the_filter(
 
     _pick(window.filter_bar.payment_combo, "Pix")
 
-    assert window.filter_bar.total_label.text().startswith("Total: R$ 90,00 (")
+    assert window.filter_bar.summary_label.text().startswith("1 de 2 gastos - R$ 90,00 (")
     window.filter_bar.clear_button.click()
-    assert window.filter_bar.total_label.text().startswith("Total: R$ 180,00 (")
+    assert window.filter_bar.summary_label.text().startswith("2 de 2 gastos - R$ 180,00 (")
 
 
 def test_total_is_zero_when_the_filter_matches_nothing(
@@ -198,7 +198,7 @@ def test_total_is_zero_when_the_filter_matches_nothing(
 
     window.selector.set_month(12)
 
-    assert window.filter_bar.total_label.text() == "Total: R$ 0,00"
+    assert window.filter_bar.summary_label.text().startswith("Nenhum gasto")
 
 
 def test_total_changes_with_the_month(
@@ -210,4 +210,4 @@ def test_total_changes_with_the_month(
 
     window.selector.set_month(12)
 
-    assert window.filter_bar.total_label.text().startswith("Total: R$ 90,00 (")
+    assert window.filter_bar.summary_label.text().startswith("1 de 1 gastos - R$ 90,00 (")

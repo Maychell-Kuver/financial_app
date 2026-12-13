@@ -164,9 +164,9 @@ def test_format_totals_shows_the_breakdown_with_thousands_separator() -> None:
     summary = TotalsSummary(123_456, (("Pendente", 80_000), ("Pago", 43_456)))
 
     assert format_totals(summary) == (
-        "Total: R$ 1.234,56 (Pendente R$ 800,00 · Pago R$ 434,56)"
+        "R$ 1.234,56 (R$ 800,00 pendentes e R$ 434,56 pagos)"
     )
 
 
 def test_format_totals_of_no_rows_has_no_breakdown() -> None:
-    assert format_totals(TotalsSummary(0, ())) == "Total: R$ 0,00"
+    assert format_totals(TotalsSummary(0, ())) == "R$ 0,00"

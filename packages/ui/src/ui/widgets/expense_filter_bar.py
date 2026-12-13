@@ -1,9 +1,9 @@
 """ExpenseFilterBar - the filter area above the expenses table, in two rows.
 
 Top row: one combo per field (Forma de pagamento, Categoria, Devedor, Status,
-each with "Todos"). Bottom row: a summary of how many expenses are shown and a
-"Limpar filtros" link that only appears while a filter is
-active. The totals sit at the right end of the top row. The bar holds no data of its own:
+each with "Todos"). Bottom row: one line with how many expenses are shown, their
+total and the split per status, on the left, and a "Limpar filtros" link at the
+right end that only appears while a filter is active. The bar holds no data of its own:
 the window feeds it the options of the loaded month and listens to
 ``filter_changed``, so the filtering itself stays in ``ui.expense_filter``.
 """
@@ -36,7 +36,7 @@ _LINK_STYLE = "QToolButton { border: none; color: #1a73e8; text-decoration: unde
 
 
 class ExpenseFilterBar(QWidget):
-    """Four filter combos (top row) (top row, with the total at its right end) plus summary and "Limpar filtros" (bottom row).
+    """Four filter combos (top row) plus one-line summary and "Limpar filtros" (bottom row).
 
     Emits ``filter_changed(ExpenseFilter)`` when the user picks a value or
     clears the filters; ``set_options`` never emits, so reloading a month does
@@ -56,19 +56,27 @@ class ExpenseFilterBar(QWidget):
         self.category_combo = QComboBox(self)
         self.debtor_combo = QComboBox(self)
         self.status_combo = QComboBox(self)
-        self.summary_label = QLabel(self)
-        self.total_label = QLabel(self)
-        # Without wrapping, the label's full text width raised the window's
-        # minimum width during show() and cancelled showMaximized() on Windows.
-        self.total_label.setWordWrap(True)
-        # Ignored: the text width never counts toward the bar's (or window's)
-        # minimum width; the label just wraps inside whatever space is free.
-        self.total_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # What the summary text is built from; either setter can come first.
+        self._shown = 0
+        self._total = 0
+        self._current = ExpenseFilter()
+        self._totals = TotalsSummary(0, ())
+        self.summary_label = self._build_summary_label()
         self.clear_button = self._build_clear_button()
         self._build_layout()
         self.set_options(FilterOptions((), (), (), ()), ExpenseFilter())
         self._connect_signals()
+
+    def _build_summary_label(self) -> QLabel:
+        """The one-line "X de Y gastos - total (per status)" label."""
+        label = QLabel(self)
+        label.setWordWrap(False)
+        # Ignored: long text must not raise the bar's (or window's) minimum
+        # width, which cancels showMaximized() on Windows; the label is simply
+        # clipped when the window is narrower than the text.
+        label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        return label
 
     def _build_clear_button(self) -> QToolButton:
         """The link-looking control that resets every combo.
@@ -103,7 +111,7 @@ class ExpenseFilterBar(QWidget):
         layout.addLayout(self._build_result_row())
 
     def _build_combo_row(self) -> QHBoxLayout:
-        """First row: "label combo" pairs, a stretch, then the total on the right."""
+        """First row: "label combo" pairs followed by a stretch."""
         row = QHBoxLayout()
         titled = zip(
             ("Forma de pagamento", "Categoria", "Devedor", "Status"),
@@ -114,21 +122,14 @@ class ExpenseFilterBar(QWidget):
             row.addWidget(QLabel(title + ":", self))
             row.addWidget(combo)
         row.addStretch(1)
-        # High stretch factor: an Ignored label has no size hint, so without its
-        # own share it would collapse next to the stretch; this gives it nearly
-        # all of the free space on the right.
-        row.addWidget(
-            self.total_label,
-            100,
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-        )
         return row
 
     def _build_result_row(self) -> QHBoxLayout:
-        """Second row: summary on the left, clear link on the right."""
+        """Second row: summary on the left, clear link at the right end."""
         row = QHBoxLayout()
-        row.addWidget(self.summary_label)
-        row.addStretch(1)
+        # Stretch factor 1: an Ignored label has no size hint, so it needs its
+        # own share of the free space or it would collapse to nothing.
+        row.addWidget(self.summary_label, 1)
         row.addWidget(self.clear_button)
         return row
 
@@ -174,17 +175,23 @@ class ExpenseFilterBar(QWidget):
     def set_result_count(
         self, shown: int, total: int, current: ExpenseFilter
     ) -> None:
-        """Show "Mostrando X de Y gastos", or why nothing matches the filter."""
-        active = is_active(current)
-        if shown == 0 and active:
-            self.summary_label.setText(empty_message(current))
-        else:
-            self.summary_label.setText(f"Mostrando {shown} de {total} gastos")
-        self.clear_button.setVisible(active)
+        """Show "X de Y gastos - total (...)", or why nothing matches the filter."""
+        self._shown, self._total, self._current = shown, total, current
+        self._refresh_summary()
+        self.clear_button.setVisible(is_active(current))
 
     def set_totals(self, summary: TotalsSummary) -> None:
-        """Show the money of the rows on display, e.g. "Total: R$ 90,00 (Pago R$ 90,00)"."""
-        self.total_label.setText(format_totals(summary))
+        """Set the money of the rows on display, e.g. "R$ 90,00 (R$ 90,00 pagos)"."""
+        self._totals = summary
+        self._refresh_summary()
+
+    def _refresh_summary(self) -> None:
+        """Rebuild the summary text from the last count, filter and totals."""
+        if self._shown == 0 and is_active(self._current):
+            self.summary_label.setText(empty_message(self._current))
+            return
+        money = format_totals(self._totals)
+        self.summary_label.setText(f"{self._shown} de {self._total} gastos - {money}")
 
 
 def _refill(combo: QComboBox, available: tuple[str, ...], chosen: str | None) -> None:
