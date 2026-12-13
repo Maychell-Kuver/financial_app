@@ -1,20 +1,15 @@
 """DebtorTable — read-only table of what each debtor owes in the month."""
 
 from ui.viewmodels.debtor_report import DebtorReport, DebtorRow
+from ui.widgets.content_fit_table import ContentFitTable
 
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QHeaderView,
-    QTableWidget,
-    QTableWidgetItem,
-    QWidget,
-)
+from PySide6.QtWidgets import QAbstractItemView, QTableWidgetItem, QWidget
 
 DEBTOR_HEADERS = ("Devedor", "Total", "Pago", "Em aberto")
 
 
-class DebtorTable(QTableWidget):
+class DebtorTable(ContentFitTable):
     """Debtor, Total, Pago, Em aberto; the last row (totals) is bold.
 
     Example:
@@ -27,7 +22,6 @@ class DebtorTable(QTableWidget):
         self.setHorizontalHeaderLabels(list(DEBTOR_HEADERS))
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
     def show_report(self, report: DebtorReport) -> None:
         """Replace the rows with the report's debtors and its totals row."""
@@ -37,6 +31,7 @@ class DebtorTable(QTableWidget):
         self.setRowCount(len(rows))
         for index, row in enumerate(rows):
             self._fill_row(index, row, bold=row is report.totals)
+        self.fit_columns()
 
     def _fill_row(self, index: int, row: DebtorRow, bold: bool) -> None:
         """Write one row's four cells, bold for the totals row."""

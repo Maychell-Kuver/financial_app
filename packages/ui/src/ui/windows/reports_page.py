@@ -23,6 +23,7 @@ from ui.viewmodels.month_report import (
 from ui.sorting import sorted_alphabetically
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.chart_palette import color_of_slice
+from ui.widgets.content_fit_table import ContentFitTable
 from ui.widgets.debtor_table import DebtorTable
 from ui.widgets.donut_chart import DonutChart
 from ui.widgets.month_selector import MonthSelector
@@ -34,7 +35,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -107,6 +107,7 @@ class ReportsPage(QWidget):
         # Looked up by grouping, not by position: the combo is sorted A-Z.
         header = next(h for _, grouping, h in _GROUP_OPTIONS if grouping == self._grouping())
         self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
+        self.legend.fit_columns()
         self.reload()
 
     def _build_warning_label(self) -> QLabel:
@@ -116,9 +117,9 @@ class ReportsPage(QWidget):
         label.setVisible(False)
         return label
 
-    def _build_legend(self) -> QTableWidget:
+    def _build_legend(self) -> ContentFitTable:
         """Create the read-only legend table."""
-        table = QTableWidget(0, len(_LEGEND_HEADERS), self)
+        table = ContentFitTable(0, len(_LEGEND_HEADERS), self)
         table.setHorizontalHeaderLabels(list(_LEGEND_HEADERS))
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -205,3 +206,4 @@ class ReportsPage(QWidget):
             self.legend.setItem(row, 0, label)
             self.legend.setItem(row, 1, QTableWidgetItem(item.amount_display))
             self.legend.setItem(row, 2, QTableWidgetItem(item.percent_display))
+        self.legend.fit_columns()
