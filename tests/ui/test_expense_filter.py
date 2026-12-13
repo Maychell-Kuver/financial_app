@@ -4,10 +4,13 @@ from ui.dto import InstallmentRow
 from ui.expense_filter import (
     ExpenseFilter,
     FilterOptions,
+    TotalsSummary,
     apply_filter,
     empty_message,
     filter_options,
+    format_totals,
     is_active,
+    summarize_totals,
 )
 
 
@@ -115,3 +118,55 @@ def test_empty_message_names_each_active_field() -> None:
     assert "Devedor: Ana" in message
     assert "Categoria" not in message
     assert message.startswith("Nenhum gasto")
+
+
+def _priced(status: str, cents: int) -> InstallmentRow:
+    return InstallmentRow(
+        name="x",
+        installment_label="1/1",
+        amount_display="",
+        due_date_display="20/11/2026",
+        payment_method_label="Pix",
+        category_label="Mercado",
+        status=status,
+        amount_cents=cents,
+    )
+
+
+def test_totals_sum_every_row_and_split_by_status() -> None:
+    rows = [_priced("Pago", 10_000), _priced("Pendente", 5_000), _priced("Pago", 2_500)]
+
+    summary = summarize_totals(rows)
+
+    assert summary.total_cents == 17_500
+    assert summary.by_status == (("Pendente", 5_000), ("Pago", 12_500))
+
+
+def test_totals_list_statuses_as_vencido_pendente_pago() -> None:
+    rows = [_priced("Pago", 1), _priced("Pendente", 2), _priced("Vencido", 3)]
+
+    statuses = [status for status, _ in summarize_totals(rows).by_status]
+
+    assert statuses == ["Vencido", "Pendente", "Pago"]
+
+
+def test_totals_leave_out_statuses_without_rows() -> None:
+    summary = summarize_totals([_priced("Pago", 700)])
+
+    assert summary.by_status == (("Pago", 700),)
+
+
+def test_totals_of_no_rows_are_zero() -> None:
+    assert summarize_totals([]) == TotalsSummary(0, ())
+
+
+def test_format_totals_shows_the_breakdown_with_thousands_separator() -> None:
+    summary = TotalsSummary(123_456, (("Pendente", 80_000), ("Pago", 43_456)))
+
+    assert format_totals(summary) == (
+        "Total: R$ 1.234,56 (Pendente R$ 800,00 · Pago R$ 434,56)"
+    )
+
+
+def test_format_totals_of_no_rows_has_no_breakdown() -> None:
+    assert format_totals(TotalsSummary(0, ())) == "Total: R$ 0,00"

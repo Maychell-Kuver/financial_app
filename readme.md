@@ -109,6 +109,9 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 ### Gastos
 
 - Tabela com filtros: mês/ano, cartão, pessoa/devedor, status pago/pendente
+- Total em reais na barra de filtros, sempre visível: sem filtro é o total do mês; com filtro
+  é o total das linhas filtradas, com a quebra por status
+  (ex.: `Total: R$ 1.200,00 (Pendente R$ 800,00 · Pago R$ 400,00)`)
 - Ordenação: a tabela abre ordenada por vencimento (crescente). Cada clique no cabeçalho de uma
   coluna alterna crescente (▲), decrescente (▼) e sem critério; no 3º clique volta ao padrão.
   Várias colunas combinam na ordem em que foram clicadas (o cabeçalho mostra ▲1, ▼2…).

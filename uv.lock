@@ -595,7 +595,7 @@ wheels = [
 
 [[package]]
 name = "ui"
-version = "0.35.2"
+version = "0.36.2"
 source = { editable = "packages/ui" }
 dependencies = [
     { name = "core" },

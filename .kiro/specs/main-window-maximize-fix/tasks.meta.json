@@ -1,0 +1,307 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Confirm the suite is green before any change": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143209200
+      },
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143215654
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143508742
+      }
+    ],
+    "1.2 Write the bug exploration test for the filter bar width": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143209994
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143523898
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143558228
+      }
+    ],
+    "2.1 Write the second-row layout test": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210068
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143614962
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143634288
+      }
+    ],
+    "2.2 Write the window minimum width tests": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210141
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143639608
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143728534
+      }
+    ],
+    "2.3 Pin the PATCH version in the version test": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210268
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143732117
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143755646
+      }
+    ],
+    "2.4 Checkpoint: confirm the full RED": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210331
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143759217
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143794629
+      }
+    ],
+    "3.1 Split the bar layout into two rows": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210400
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143798820
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143825604
+      }
+    ],
+    "3.2 Turn on word wrap for the total label": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210465
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143829172
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143846213
+      }
+    ],
+    "3.3 Run the filter bar and window tests": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210533
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143849320
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143863017
+      }
+    ],
+    "4.1 Bump the ui version and refresh the lockfile": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210599
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143866421
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143884302
+      }
+    ],
+    "4.2 Checkpoint: run the full suite": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210681
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143887344
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143921687
+      }
+    ],
+    "4.3 Manual check on Windows": [
+      {
+        "executionId": "32b23b51-e946-414d-b051-e4d778298c0f",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143210797
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144055757
+      }
+    ],
+    "1. Baseline and exploration test (RED)": [
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143511505
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143610871
+      }
+    ],
+    "1.3 Replace the 800 px offscreen screen assumption in the minimum size test": [
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143562708
+      },
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143610763
+      }
+    ],
+    "2. Remaining fix checking tests (RED)": [
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143794695
+      }
+    ],
+    "3. Implement the two-row filter bar (GREEN)": [
+      {
+        "executionId": "cb249663-7b55-4a51-aad6-9fc46295879c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797143863103
+      }
+    ],
+    "4. Version bump and final validation": [
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144055822
+      }
+    ],
+    "5.1 Update the layout test and the version pin (RED)": [
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144058641
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144064075
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144143298
+      }
+    ],
+    "5.2 Move the total label to the combo row (GREEN)": [
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144058702
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144149068
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144226384
+      }
+    ],
+    "5.3 Bump the ui version and run the full suite": [
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144058791
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144229824
+      },
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144268983
+      }
+    ],
+    "5.4 Manual check on Windows": [
+      {
+        "executionId": "f90bf03c-f6e6-41e6-97c5-7b7e88ed239c",
+        "chatSessionId": "sess_89097e7d-2532-484b-8f28-e6f78d172e51",
+        "timestamp": 1797144058873
+      }
+    ]
+  }
+}

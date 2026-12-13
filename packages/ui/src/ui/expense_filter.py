@@ -8,7 +8,11 @@ filter whenever the user changes a combo or the month.
 from dataclasses import dataclass, fields
 
 from ui.dto import InstallmentRow
+from ui.formatting import centavos_to_reais_str
 from ui.sorting import alpha_key
+
+# Order the totals breakdown lists the statuses in (most urgent first).
+_STATUS_ORDER: tuple[str, ...] = ("Vencido", "Pendente", "Pago")
 
 # Field label shown to the user, in the order the filter bar lays them out.
 _FIELD_LABELS: tuple[tuple[str, str], ...] = (
@@ -102,3 +106,49 @@ def empty_message(expense_filter: ExpenseFilter) -> str:
         if value is not None
     ]
     return "Nenhum gasto neste mês com " + " e ".join(parts)
+
+
+@dataclass(frozen=True)
+class TotalsSummary:
+    """The money of a set of rows: the total and its split per status.
+
+    ``by_status`` lists only the statuses that have rows, ordered Vencido,
+    Pendente, Pago.
+
+    Example:
+        >>> TotalsSummary(1_000, (("Pago", 1_000),)).total_cents
+        1000
+    """
+
+    total_cents: int
+    by_status: tuple[tuple[str, int], ...]
+
+
+def summarize_totals(rows: list[InstallmentRow]) -> TotalsSummary:
+    """Sum ``amount_cents`` of the rows, overall and per status.
+
+    Example:
+        >>> summarize_totals([]).total_cents
+        0
+    """
+    per_status = {status: 0 for status in _STATUS_ORDER}
+    seen: set[str] = set()
+    for row in rows:
+        per_status[row.status] = per_status.get(row.status, 0) + row.amount_cents
+        seen.add(row.status)
+    by_status = tuple((s, per_status[s]) for s in per_status if s in seen)
+    return TotalsSummary(sum(cents for _, cents in by_status), by_status)
+
+
+def format_totals(summary: TotalsSummary) -> str:
+    """Render the summary as the filter bar's total text.
+
+    Example:
+        >>> format_totals(TotalsSummary(1_000, (("Pago", 1_000),)))
+        'Total: R$ 10,00 (Pago R$ 10,00)'
+    """
+    text = f"Total: {centavos_to_reais_str(summary.total_cents)}"
+    if not summary.by_status:
+        return text
+    parts = [f"{s} {centavos_to_reais_str(c)}" for s, c in summary.by_status]
+    return f"{text} ({' · '.join(parts)})"

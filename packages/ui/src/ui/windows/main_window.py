@@ -21,7 +21,7 @@ from db.session import create_db_engine, create_session_factory
 
 from ui.appearance import apply_row_stripes
 from ui.dto import InstallmentRow
-from ui.expense_filter import apply_filter, filter_options
+from ui.expense_filter import apply_filter, filter_options, summarize_totals
 from ui.expense_sort import SortState
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
@@ -541,6 +541,7 @@ class MainWindow(QMainWindow):
         shown = self._sorter.sort(apply_filter(self._period_rows, chosen))
         self._fill_table(shown)
         self.filter_bar.set_result_count(len(shown), len(self._period_rows), chosen)
+        self.filter_bar.set_totals(summarize_totals(shown))
 
     def _rows_for_period(self, year: int, month: int) -> list[InstallmentRow]:
         """Read the period's installment rows in a short-lived read session."""

@@ -162,3 +162,52 @@ def test_double_click_edits_the_row_shown_not_the_row_in_the_period(
     window._on_row_double_clicked(0, 0)
 
     assert opened == installment_ids(session_factory, boleto_id)
+
+
+def test_total_without_a_filter_is_the_whole_month(
+    qt_app: object, session_factory: SessionFactory, refs: dict[str, int]
+) -> None:
+    _save(session_factory, refs, "pix", "Compra pix")
+    _save(session_factory, refs, "boleto", "Compra boleto")
+
+    window = _window(session_factory)
+
+    assert window.filter_bar.total_label.text().startswith("Total: R$ 180,00 (")
+
+
+def test_total_follows_the_filter(
+    qt_app: object, session_factory: SessionFactory, refs: dict[str, int]
+) -> None:
+    _save(session_factory, refs, "pix", "Compra pix")
+    _save(session_factory, refs, "boleto", "Compra boleto")
+    window = _window(session_factory)
+
+    _pick(window.filter_bar.payment_combo, "Pix")
+
+    assert window.filter_bar.total_label.text().startswith("Total: R$ 90,00 (")
+    window.filter_bar.clear_button.click()
+    assert window.filter_bar.total_label.text().startswith("Total: R$ 180,00 (")
+
+
+def test_total_is_zero_when_the_filter_matches_nothing(
+    qt_app: object, session_factory: SessionFactory, refs: dict[str, int]
+) -> None:
+    _save(session_factory, refs, "pix", "Pix novembro")
+    window = _window(session_factory)
+    _pick(window.filter_bar.payment_combo, "Pix")
+
+    window.selector.set_month(12)
+
+    assert window.filter_bar.total_label.text() == "Total: R$ 0,00"
+
+
+def test_total_changes_with_the_month(
+    qt_app: object, session_factory: SessionFactory, refs: dict[str, int]
+) -> None:
+    _save(session_factory, refs, "boleto", "Boleto novembro")
+    _save(session_factory, refs, "boleto", "Boleto dezembro", due=DECEMBER_DUE)
+    window = _window(session_factory)
+
+    window.selector.set_month(12)
+
+    assert window.filter_bar.total_label.text().startswith("Total: R$ 90,00 (")

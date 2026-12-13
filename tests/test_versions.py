@@ -61,11 +61,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui/desktop for click-to-sort columns in the expenses table,
 # plus a MINOR bump of ui for the two-column, fitted rateio participant list,
 # plus a PATCH bump of ui so that list stops flipping columns and eliding names,
-# plus a PATCH bump of ui so clicking a participant's name toggles its box.
+# plus a PATCH bump of ui so clicking a participant's name toggles its box,
+# plus a MINOR bump of ui for the filtered total (with status breakdown),
+# plus a PATCH bump of ui so the filter bar no longer stops the window from maximizing,
+# plus a PATCH bump of ui moving the filtered total to the right of the combo row.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.14.0",
     "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.35.2",
+    "packages/ui/pyproject.toml": "0.36.2",
     "apps/desktop/pyproject.toml": "0.13.0",
 }
 
