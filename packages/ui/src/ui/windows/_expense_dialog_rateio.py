@@ -12,13 +12,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QListWidget, QListWidgetItem
 
 from ui.sorting import sorted_alphabetically
+from ui.windows._rateio_participant_list import RateioParticipantList
 
 if TYPE_CHECKING:
     from ui.windows._expense_dialog_build import DialogReferences
     from ui.windows.expense_dialog import ExpenseDialog
 
 _ID_ROLE = Qt.ItemDataRole.UserRole
-_LIST_HEIGHT = 96  # fits ~4 people before the list scrolls
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,8 @@ class RateioFields:
 def attach_rateio_widgets(dialog: "ExpenseDialog") -> None:
     """Create the 'Rateio' checkbox and the (initially hidden) participant list."""
     dialog.split_check = QCheckBox("Dividir esta conta entre pessoas", dialog)
-    dialog.split_list = QListWidget(dialog)
-    dialog.split_list.setMaximumHeight(_LIST_HEIGHT)
+    # Two columns, height fitted to the people (was a 96 px list showing ~1.5).
+    dialog.split_list = RateioParticipantList(dialog)
 
 
 def add_rateio_rows(form: QFormLayout, dialog: "ExpenseDialog") -> None:
@@ -85,6 +85,7 @@ def refresh_participants(dialog: "ExpenseDialog", refs: "DialogReferences") -> N
         if debtor.id != owner_id:
             _add_person(dialog.split_list, debtor.id, debtor.name, debtor.id in keep)
     dialog.split_list.blockSignals(False)
+    dialog.split_list.fit_height_to_people()
 
 
 def rateio_fields_of(dialog: "ExpenseDialog") -> RateioFields:

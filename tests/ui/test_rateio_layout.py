@@ -1,0 +1,159 @@
+"""Rateio participant list: two columns, height fitted to the people, dialog grows.
+
+The list used to be capped at 96 px (about 1.5 people visible). Now it lays the
+people out in two columns, sizes itself to fit up to ``RATEIO_MAX_VISIBLE_ROWS``
+rows without scrolling, and the dialog grows/shrinks when the rateio is toggled.
+"""
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QListView
+from sqlalchemy.orm import Session, sessionmaker
+
+from tests.ui.person_support import seed_person
+from tests.ui.rateio_support import seed_rateio_refs
+from ui.windows._rateio_participant_list import (
+    RATEIO_COLUMNS,
+    RATEIO_MAX_VISIBLE_ROWS,
+    rateio_list_height,
+)
+from ui.windows.expense_dialog import ExpenseDialog
+
+SessionFactory = sessionmaker[Session]
+_ROW = 10  # arbitrary row height for the pure-function tests
+
+
+@pytest.mark.parametrize(
+    ("count", "expected_rows"),
+    [(0, 0), (1, 1), (2, 1), (3, 2), (4, 2), (16, 8), (20, 8)],
+)
+def test_list_height_is_rows_of_two_capped_at_eight(count: int, expected_rows: int) -> None:
+    height = rateio_list_height(count, _ROW, RATEIO_COLUMNS, RATEIO_MAX_VISIBLE_ROWS)
+
+    assert height == expected_rows * _ROW
+
+
+def test_layout_constants_have_the_agreed_defaults() -> None:
+    assert RATEIO_COLUMNS == 2
+    assert RATEIO_MAX_VISIBLE_ROWS == 8
+
+
+def _seed_extra_debtors(
+    session_factory: SessionFactory, count: int, prefix: str = "Devedor"
+) -> None:
+    for number in range(count):
+        seed_person(session_factory, f"{prefix} {number:02d}", type="debtor")
+
+
+def _shown_dialog(session_factory: SessionFactory, extra_debtors: int = 0) -> ExpenseDialog:
+    """Dialog with Maychell + Richard + Sueli (+ extras), shown with rateio on."""
+    seed_rateio_refs(session_factory)
+    _seed_extra_debtors(session_factory, extra_debtors)
+    dialog = ExpenseDialog(session_factory=session_factory)
+    dialog.show()
+    dialog.split_check.setChecked(True)
+    _settle(dialog)
+    return dialog
+
+
+def _settle(dialog: ExpenseDialog) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    dialog.split_list.doItemsLayout()
+    QApplication.processEvents()
+
+
+def test_list_flows_left_to_right_and_wraps(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    seed_rateio_refs(session_factory)
+    dialog = ExpenseDialog(session_factory=session_factory)
+
+    assert dialog.split_list.flow() == QListView.Flow.LeftToRight
+    assert dialog.split_list.isWrapping()
+
+
+def test_people_are_laid_out_two_per_row(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)
+    rects = [dialog.split_list.visualItemRect(dialog.split_list.item(i)) for i in range(3)]
+
+    assert rects[0].top() == rects[1].top()
+    assert rects[1].left() > rects[0].left()
+    assert rects[2].top() > rects[0].top()
+    dialog.close()
+
+
+def test_sixteen_people_fit_without_scrolling(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory, extra_debtors=13)
+
+    assert dialog.split_list.count() == 16
+    assert dialog.split_list.verticalScrollBar().maximum() == 0
+    assert dialog.split_list.height() > 96
+    dialog.close()
+
+
+def test_list_height_follows_the_number_of_people(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    small = _shown_dialog(session_factory)  # 3 people -> 2 rows
+    small_height = small.split_list.height()
+    small.close()
+    _seed_extra_debtors(session_factory, 2)  # 5 people -> 3 rows
+
+    bigger = ExpenseDialog(session_factory=session_factory)
+
+    assert bigger.split_list.count() == 5
+    assert bigger.split_list.height() > small_height
+
+
+def test_list_height_stops_growing_after_the_row_cap(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    capped = _shown_dialog(session_factory, extra_debtors=13)  # 16 -> 8 rows
+    capped_height = capped.split_list.height()
+    capped.close()
+    _seed_extra_debtors(session_factory, 4, prefix="Extra")  # 20 -> still 8 rows
+
+    larger = ExpenseDialog(session_factory=session_factory)
+
+    assert larger.split_list.count() == 20
+    assert larger.split_list.height() == capped_height
+
+
+def test_dialog_grows_when_rateio_is_checked_and_shrinks_back(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    seed_rateio_refs(session_factory)
+    _seed_extra_debtors(session_factory, 5)
+    dialog = ExpenseDialog(session_factory=session_factory)
+    dialog.show()
+    _settle(dialog)
+    closed_height = dialog.height()
+
+    dialog.split_check.setChecked(True)
+    _settle(dialog)
+    open_height = dialog.height()
+    dialog.split_check.setChecked(False)
+    _settle(dialog)
+
+    assert open_height > closed_height
+    assert dialog.height() < open_height
+    dialog.close()
+
+
+def test_checking_a_person_still_works_through_the_item_api(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)
+    item = dialog.split_list.item(1)
+
+    item.setCheckState(Qt.CheckState.Checked)
+
+    assert item.checkState() == Qt.CheckState.Checked
+    assert dialog.split_list.item(0).checkState() == Qt.CheckState.Checked
+    dialog.close()

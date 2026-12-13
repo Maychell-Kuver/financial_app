@@ -261,9 +261,25 @@ class ExpenseDialog(QDialog):
             self.split_check.setChecked(False)
             self.split_check.blockSignals(False)
         active = allowed and self.split_check.isChecked()
+        was_shown = self.split_list.isVisibleTo(self)
         self.form_layout.setRowVisible(self.split_check, allowed)
         self.form_layout.setRowVisible(self.split_list, active)
+        if was_shown != active and self.isVisible():
+            self._fit_height_to_form()
         return active
+
+    def _fit_height_to_form(self) -> None:
+        """Resize to the form's preferred height, capped at the available screen.
+
+        Runs only when the participant list appears or disappears, so the dialog
+        grows to show every person and shrinks back when the rateio is unchecked.
+        """
+        self.layout().activate()
+        height = self.sizeHint().height()
+        screen = self.screen()
+        if screen is not None:
+            height = min(height, screen.availableGeometry().height())
+        self.resize(self.width(), height)
 
     def _apply_installment_lock(self, locked: bool) -> None:
         """Fix the installments at 1 for a Vale; restore the full range otherwise."""
