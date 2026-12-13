@@ -2,18 +2,21 @@
 
 It stays a ``QListWidget`` so callers keep using ``item(row)``, ``count()`` and
 ``itemChanged``; only the layout changes. Items flow left to right and wrap,
-each grid cell taking half of the viewport width, and the widget's height is
+each grid cell taking half of the usable width, and the widget's height is
 fitted to the number of rows (up to ``RATEIO_MAX_VISIBLE_ROWS``, then it scrolls).
 """
 
 from math import ceil
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QListView, QListWidget, QWidget
+from PySide6.QtWidgets import QListView, QListWidget, QStyle, QWidget
 
 RATEIO_COLUMNS: int = 2
 RATEIO_MAX_VISIBLE_ROWS: int = 8  # 16 people before the list scrolls
+
+# Events after which the row height may have changed (bigger base font, theme).
+_REFIT_EVENTS = (QEvent.Type.FontChange, QEvent.Type.StyleChange)
 
 
 def rateio_list_height(count: int, row_height: int, columns: int, max_rows: int) -> int:
@@ -30,6 +33,11 @@ def rateio_list_height(count: int, row_height: int, columns: int, max_rows: int)
 class RateioParticipantList(QListWidget):
     """Checkable participant list in ``RATEIO_COLUMNS`` columns.
 
+    No ``uniformItemSizes``: it cached the first item's size, so longer names
+    were elided ("May..."). Cell width never depends on the viewport width,
+    because that width shrinks when the scrollbar shows, which re-wrapped the
+    items and hid the scrollbar again, flipping between 1 and 2 columns.
+
     Example:
         >>> people = RateioParticipantList(parent)
         >>> people.fit_height_to_people()  # after adding the items
@@ -40,34 +48,48 @@ class RateioParticipantList(QListWidget):
         self.setFlow(QListView.Flow.LeftToRight)
         self.setWrapping(True)
         self.setResizeMode(QListView.ResizeMode.Adjust)
-        self.setUniformItemSizes(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        """Keep each grid cell at half of the new viewport width."""
+        """Keep each grid cell at half of the new usable width."""
         super().resizeEvent(event)
-        self._update_grid()
+        self.fit_height_to_people()
+
+    def changeEvent(self, event: QEvent) -> None:
+        """Refit when the font or style changes the row height."""
+        super().changeEvent(event)
+        if event.type() in _REFIT_EVENTS:
+            self.fit_height_to_people()
 
     def fit_height_to_people(self) -> None:
-        """Fix the height to the rows the current items need (capped)."""
-        self._update_grid()
+        """Set the grid and fix the height to the rows the items need (capped).
+
+        Both are only written when they change, so the resize they trigger
+        computes the same values and stops there.
+        """
+        row_height = self._row_height()
+        grid = QSize(self._cell_width(), row_height)
+        if self.gridSize() != grid:
+            self.setGridSize(grid)
         content = rateio_list_height(
-            self.count(), self._row_height(), RATEIO_COLUMNS, RATEIO_MAX_VISIBLE_ROWS
+            self.count(), row_height, RATEIO_COLUMNS, RATEIO_MAX_VISIBLE_ROWS
         )
-        self.setFixedHeight(content + 2 * self.frameWidth())
+        height = content + 2 * self.frameWidth()
+        if self.height() != height or self.minimumHeight() != height:
+            self.setFixedHeight(height)
 
     def _row_height(self) -> int:
-        """Height of one person row; the font height while the list is empty."""
+        """Tallest person row; the font height while the list is empty."""
         if self.count() == 0:
             return self.fontMetrics().height()
-        return self.sizeHintForRow(0)
+        return max(self.sizeHintForRow(row) for row in range(self.count()))
 
-    def _update_grid(self) -> None:
-        """Size the grid cells so exactly ``RATEIO_COLUMNS`` fit per row.
+    def _cell_width(self) -> int:
+        """Half of the width left after the frame and a reserved scrollbar.
 
         One pixel is spared because QListView wraps once ``x + cell`` passes the
         viewport's ``right()``, which is ``width() - 1``.
         """
-        usable = self.viewport().width() - 1
-        width = max(1, usable // RATEIO_COLUMNS)
-        self.setGridSize(QSize(width, self._row_height()))
+        scrollbar = self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+        usable = self.width() - 2 * self.frameWidth() - scrollbar - 1
+        return max(1, usable // RATEIO_COLUMNS)

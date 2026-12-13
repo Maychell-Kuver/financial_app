@@ -146,6 +146,80 @@ def test_dialog_grows_when_rateio_is_checked_and_shrinks_back(
     dialog.close()
 
 
+def _layout_state(dialog: ExpenseDialog) -> tuple[int, int, int, bool]:
+    people = dialog.split_list
+    grid = people.gridSize()
+    return grid.width(), grid.height(), people.height(), people.verticalScrollBar().isVisible()
+
+
+def test_layout_settles_instead_of_flipping_between_one_and_two_columns(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    """Regression: the grid followed the viewport width, which shrinks when the
+    scrollbar appears, so the list flipped between 1 and 2 columns forever."""
+    dialog = _shown_dialog(session_factory, extra_debtors=4)  # 7 people -> 4 rows
+    first = _layout_state(dialog)
+
+    states = []
+    for _ in range(5):
+        _settle(dialog)
+        states.append(_layout_state(dialog))
+
+    assert states == [first] * 5
+    assert dialog.split_list.verticalScrollBar().maximum() == 0
+    dialog.close()
+
+
+def test_cell_width_ignores_whether_the_scrollbar_is_showing(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory)  # 3 people, no scrollbar
+    without_scroll = dialog.split_list.gridSize().width()
+    _seed_extra_debtors(session_factory, 20)  # 23 people -> scrolls
+
+    crowded = _shown_dialog_with_width(session_factory, dialog.split_list.width())
+
+    assert crowded.split_list.verticalScrollBar().maximum() > 0
+    assert crowded.split_list.gridSize().width() == without_scroll
+    dialog.close()
+    crowded.close()
+
+
+def _shown_dialog_with_width(session_factory: SessionFactory, list_width: int) -> ExpenseDialog:
+    dialog = ExpenseDialog(session_factory=session_factory)
+    dialog.show()
+    dialog.split_check.setChecked(True)
+    _settle(dialog)
+    assert dialog.split_list.width() == list_width
+    return dialog
+
+
+def test_names_are_not_elided(qt_app: object, session_factory: SessionFactory) -> None:
+    dialog = _shown_dialog(session_factory, extra_debtors=4)
+    people = dialog.split_list
+    metrics = people.fontMetrics()
+
+    for row in range(people.count()):
+        item = people.item(row)
+        text_width = metrics.horizontalAdvance(item.text())
+        assert people.visualItemRect(item).width() > text_width, item.text()
+    dialog.close()
+
+
+def test_rows_refit_when_the_font_grows_after_the_list_is_built(
+    qt_app: object, session_factory: SessionFactory
+) -> None:
+    dialog = _shown_dialog(session_factory, extra_debtors=4)  # 7 people
+    font = dialog.font()
+    font.setPointSize(font.pointSize() + 6)
+
+    dialog.setFont(font)
+    _settle(dialog)
+
+    assert dialog.split_list.verticalScrollBar().maximum() == 0
+    dialog.close()
+
+
 def test_checking_a_person_still_works_through_the_item_api(
     qt_app: object, session_factory: SessionFactory
 ) -> None:
