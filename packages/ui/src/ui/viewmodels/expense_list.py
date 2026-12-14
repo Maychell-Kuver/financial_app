@@ -102,6 +102,7 @@ def map_installment_to_row(
     today: date,
     debtor_label: str = "",
     participant_label: str = "",
+    person_label: str = "",
 ) -> InstallmentRow:
     """Map an installment + its parent expense to a display InstallmentRow.
 
@@ -128,7 +129,24 @@ def map_installment_to_row(
         installment_number=installment.number,
         group_id=expense.group_id,
         participant_label=participant_label,
+        person_label=person_label,
     )
+
+
+def resolve_person_label(expense: Expense, refs: RefLookup) -> str:
+    """Return the "Pessoa" cell text: the debtor, else the owner.
+
+    Keeps the "—" alert of ``resolve_debtor_label``: a category that requires a
+    debtor but has none, or an id missing from the lookup, never falls back to
+    the owner, so inconsistent data stays visible.
+
+    Example:
+        >>> resolve_person_label(expense_without_debtor, refs)  # owner is Ana
+        'Ana'
+    """
+    if expense.debtor_id is None and expense.category_id in refs.debtor_required_category_ids:
+        return _MISSING_DEBTOR_MARKER
+    return resolve_participant_label(expense, refs)
 
 
 def resolve_participant_label(expense: Expense, refs: RefLookup) -> str:
@@ -216,6 +234,7 @@ class InstallmentListViewModel:
             today,
             debtor_label=resolve_debtor_label(expense, self._refs),
             participant_label=resolve_participant_label(expense, self._refs),
+            person_label=resolve_person_label(expense, self._refs),
         )
 
     def _fallback_expense(self, installment: Installment) -> Expense:

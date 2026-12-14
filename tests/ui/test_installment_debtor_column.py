@@ -39,7 +39,7 @@ _EXPECTED_HEADERS = [
     "Vencimento",
     "Forma de pagamento",
     "Categoria",
-    "Devedor",
+    "Pessoa",
     "Status",
 ]
 _DEBTOR_COLUMN = 6
@@ -196,4 +196,5 @@ def test_main_window_debtor_cells_follow_rule(
         for r in range(window.table.rowCount())
     }
 
-    assert cells == {"A": "Caio", "B": _MARKER, "C": ""}
+    # Column is now "Pessoa": a plain expense without debtor shows its owner.
+    assert cells == {"A": "Caio", "B": _MARKER, "C": "Ana"}

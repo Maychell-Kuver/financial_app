@@ -177,6 +177,9 @@ class InstallmentRow:
     participant_label: str = field(default="", compare=False)
     parts: "tuple[InstallmentRow, ...]" = field(default=(), compare=False)
     sort_status: str = field(default="", compare=False)
+    # The "Pessoa" cell: the debtor, else the owner; "—" when a debtor is
+    # required but missing. Last field, defaulted, so positional callers stay valid.
+    person_label: str = ""
 
 
 @dataclass(frozen=True)

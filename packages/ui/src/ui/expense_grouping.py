@@ -47,6 +47,12 @@ def _debtors_text(parts: tuple[InstallmentRow, ...]) -> str:
     return _DEBTOR_SEPARATOR.join(names)
 
 
+def _people_text(parts: tuple[InstallmentRow, ...]) -> str:
+    """Every participant's name joined by ``; ``, the owner's part included."""
+    names = [p.person_label for p in parts if p.person_label]
+    return _DEBTOR_SEPARATOR.join(names)
+
+
 def _paid_text(parts: tuple[InstallmentRow, ...]) -> str:
     """Status text of a summary, e.g. "1 de 2 pagas"."""
     paid = sum(1 for p in parts if p.status == "Pago")
@@ -64,6 +70,7 @@ def _summarize(parts: tuple[InstallmentRow, ...]) -> InstallmentRow:
         due_date=due,
         due_date_display=date_to_br(due) if due else parts[0].due_date_display,
         debtor_label=_debtors_text(parts),
+        person_label=_people_text(parts),
         status=_paid_text(parts),
         sort_status=_worst_status(parts),
         parts=parts,

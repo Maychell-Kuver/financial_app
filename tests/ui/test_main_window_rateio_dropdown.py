@@ -92,7 +92,8 @@ def test_rateio_shows_as_one_collapsed_summary_row(
     assert _text(window, 0, COL_NAME).startswith("▸")
     assert _names(window) == [SHARED]
     assert _text(window, 0, COL_AMOUNT_TEXT) == "R$ 90,00"
-    assert _text(window, 0, COL_DEBTOR) == "Richard; Sueli"
+    # Column is "Pessoa": the summary lists every participant, owner included.
+    assert _text(window, 0, COL_DEBTOR) == "Maychell; Richard; Sueli"
     assert _text(window, 0, COL_STATUS_TEXT).endswith(" de 3 pagas")
 
 

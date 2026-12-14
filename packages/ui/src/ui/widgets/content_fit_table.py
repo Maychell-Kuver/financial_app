@@ -4,6 +4,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QResizeEvent, QShowEvent
 from PySide6.QtWidgets import QHeaderView, QTableWidget, QWidget
 
+from ui.appearance import apply_row_stripes
+
 
 def shrunk_widths(natural: list[int], available: int) -> list[int]:
     """Scale ``natural`` column widths down so their sum fits ``available``.
@@ -40,6 +42,7 @@ class ContentFitTable(QTableWidget):
         self.horizontalHeader().setStretchLastSection(False)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setTextElideMode(Qt.TextElideMode.ElideRight)
+        apply_row_stripes(self)  # same odd/even stripes as the Gastos table
 
     def fit_columns(self) -> None:
         """Size every column to its content, shrinking to fit the viewport."""

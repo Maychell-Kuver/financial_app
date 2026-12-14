@@ -114,7 +114,7 @@ class ExpenseFilterBar(QWidget):
         """First row: "label combo" pairs followed by a stretch."""
         row = QHBoxLayout()
         titled = zip(
-            ("Forma de pagamento", "Categoria", "Devedor", "Status"),
+            ("Forma de pagamento", "Categoria", "Pessoa", "Status"),
             self._combos(),
             strict=True,
         )

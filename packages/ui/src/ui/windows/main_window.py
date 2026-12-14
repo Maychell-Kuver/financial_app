@@ -29,6 +29,7 @@ from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.expense_filter_bar import ExpenseFilterBar
 from ui.widgets.month_selector import MonthSelector
+from ui.widgets.padded_item_delegate import PaddedItemDelegate
 from ui.widgets.sort_header import SortHeaderView
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
@@ -145,7 +146,7 @@ _COLUMN_HEADERS = (
     "Vencimento",
     "Forma de pagamento",
     "Categoria",
-    "Devedor",
+    "Pessoa",
     "Status",
 )
 
@@ -504,6 +505,8 @@ class MainWindow(QMainWindow):
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         header.setStretchLastSection(True)
+        # Each cell asks for a bit of extra width so neighbouring texts don't touch.
+        table.setItemDelegate(PaddedItemDelegate(table))
         apply_row_stripes(table)  # odd rows lighter than even, easier to scan
         return table
 

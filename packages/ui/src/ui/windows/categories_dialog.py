@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 from sqlalchemy.orm import Session, sessionmaker
 
+from ui.appearance import apply_row_stripes
 from ui.dto import CategoryOperationResult, CategoryRow
 from ui.sorting import sorted_alphabetically
 from ui.viewmodels.category_management import (
@@ -61,6 +62,7 @@ class CategoriesDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        apply_row_stripes(self.table)  # same odd/even stripes as the Gastos table
         install_table_fit(self, self.table)
         self.new_button = QPushButton("Cadastrar")
         self.edit_button = QPushButton("Editar")

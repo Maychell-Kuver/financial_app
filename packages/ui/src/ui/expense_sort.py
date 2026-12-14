@@ -80,7 +80,7 @@ def _value_of(row: InstallmentRow, column: int) -> SortValue | None:
         COL_NAME: row.name,
         COL_PAYMENT_METHOD: row.payment_method_label,
         COL_CATEGORY: row.category_label,
-        COL_DEBTOR: row.debtor_label,
+        COL_DEBTOR: row.person_label,
     }
     return alpha_key(texts[column])
 

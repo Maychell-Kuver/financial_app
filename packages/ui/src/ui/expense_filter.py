@@ -25,7 +25,7 @@ _STATUS_PLURAL: dict[str, str] = {
 _FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("payment_method", "Forma de pagamento"),
     ("category", "Categoria"),
-    ("debtor", "Devedor"),
+    ("debtor", "Pessoa"),  # field name kept; the column now holds debtor-or-owner
     ("status", "Status"),
 )
 
@@ -56,7 +56,7 @@ class FilterOptions:
 
 def _row_values(row: InstallmentRow) -> tuple[str, str, str, str]:
     """The row's value for each filter field, in ``_FIELD_LABELS`` order."""
-    return (row.payment_method_label, row.category_label, row.debtor_label, row.status)
+    return (row.payment_method_label, row.category_label, row.person_label, row.status)
 
 
 def _chosen_values(expense_filter: ExpenseFilter) -> tuple[str | None, ...]:
@@ -104,7 +104,7 @@ def empty_message(expense_filter: ExpenseFilter) -> str:
 
     Example:
         >>> empty_message(ExpenseFilter(debtor="Ana"))
-        'Nenhum gasto neste mês com Devedor: Ana'
+        'Nenhum gasto neste mês com Pessoa: Ana'
     """
     chosen = _chosen_values(expense_filter)
     parts = [

@@ -120,7 +120,7 @@ def test_summary_explains_when_nothing_matches(qt_app: object) -> None:
     bar.set_result_count(0, 7, ExpenseFilter(debtor="Zeca"))
 
     assert "Nenhum gasto" in bar.summary_label.text()
-    assert "Devedor: Zeca" in bar.summary_label.text()
+    assert "Pessoa: Zeca" in bar.summary_label.text()
     assert bar.clear_button.isHidden() is False
 
 

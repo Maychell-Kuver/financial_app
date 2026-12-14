@@ -2,7 +2,7 @@
 
 A rateio summary row carries a disclosure mark (▸ collapsed, ▾ expanded) before
 its name; its parts, listed under it when expanded, are indented and show who
-holds each part in the Devedor column (the owner's part too).
+holds each part in the Pessoa column (the owner's part too).
 """
 
 from ui.dto import InstallmentRow
@@ -28,13 +28,6 @@ def name_text(row: InstallmentRow, expanded: set[GroupKey]) -> str:
     return row.name
 
 
-def debtor_text(row: InstallmentRow) -> str:
-    """The Devedor cell: a rateio part names its holder, even when it is the owner."""
-    if row.group_id is not None and not is_summary(row):
-        return row.participant_label
-    return row.debtor_label
-
-
 def row_texts(row: InstallmentRow, expanded: set[GroupKey]) -> tuple[str, ...]:
     """The ordered column strings of one table row (same order as the headers)."""
     return (
@@ -44,6 +37,6 @@ def row_texts(row: InstallmentRow, expanded: set[GroupKey]) -> tuple[str, ...]:
         row.due_date_display,
         row.payment_method_label,
         row.category_label,
-        debtor_text(row),
+        row.person_label,  # Pessoa: a part names its holder, a summary all of them
         row.status,
     )

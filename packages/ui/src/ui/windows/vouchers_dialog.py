@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 from sqlalchemy.orm import Session, sessionmaker
 
+from ui.appearance import apply_row_stripes
 from ui.dto import VoucherRow
 from ui.formatting import centavos_to_reais_str
 from ui.sorting import sorted_alphabetically
@@ -74,6 +75,7 @@ class VouchersDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        apply_row_stripes(self.table)  # same odd/even stripes as the Gastos table
         install_table_fit(self, self.table)
         self.new_button = QPushButton("Novo vale")
         self.edit_button = QPushButton("Editar")

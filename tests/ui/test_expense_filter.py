@@ -29,7 +29,7 @@ def _row(
         payment_method_label=method,
         category_label=category,
         status=status,
-        debtor_label=debtor,
+        person_label=debtor,
     )
 
 
@@ -115,7 +115,7 @@ def test_empty_message_names_each_active_field() -> None:
     message = empty_message(ExpenseFilter(payment_method="Nubank", debtor="Ana"))
 
     assert "Forma de pagamento: Nubank" in message
-    assert "Devedor: Ana" in message
+    assert "Pessoa: Ana" in message
     assert "Categoria" not in message
     assert message.startswith("Nenhum gasto")
 
