@@ -167,6 +167,16 @@ class InstallmentRow:
     amount_cents: int = field(default=0, compare=False)
     due_date: date | None = field(default=None, compare=False)
     installment_number: int = field(default=0, compare=False)
+    # Rateio support (see ui.expense_grouping). ``group_id`` ties the parts of one
+    # rateio; ``participant_label`` is who holds the part (the owner's part has no
+    # debtor, so it falls back to the owner's name); ``parts`` is filled only on
+    # the synthetic summary row; ``sort_status`` is the worst status among the
+    # parts, because the summary's own status text ("1 de 2 pagas") cannot be
+    # ordered. All outside equality, like the identity fields above.
+    group_id: int | None = field(default=None, compare=False)
+    participant_label: str = field(default="", compare=False)
+    parts: "tuple[InstallmentRow, ...]" = field(default=(), compare=False)
+    sort_status: str = field(default="", compare=False)
 
 
 @dataclass(frozen=True)

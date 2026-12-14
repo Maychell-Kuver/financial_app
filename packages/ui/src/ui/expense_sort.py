@@ -24,7 +24,7 @@ COL_DEBTOR = 6
 COL_STATUS = 7
 
 # Urgent first: what needs attention sorts ahead of what is settled.
-_STATUS_ORDER: dict[str, int] = {"Vencido": 0, "Pendente": 1, "Pago": 2}
+STATUS_ORDER: dict[str, int] = {"Vencido": 0, "Pendente": 1, "Pago": 2}
 
 SortValue = int | str | date
 
@@ -74,7 +74,8 @@ def _value_of(row: InstallmentRow, column: int) -> SortValue | None:
     if column == COL_INSTALLMENT:
         return row.installment_number
     if column == COL_STATUS:
-        return _STATUS_ORDER.get(row.status, len(_STATUS_ORDER))
+        # A rateio summary's text ("1 de 2 pagas") has no order: use its worst part.
+        return STATUS_ORDER.get(row.sort_status or row.status, len(STATUS_ORDER))
     texts = {
         COL_NAME: row.name,
         COL_PAYMENT_METHOD: row.payment_method_label,

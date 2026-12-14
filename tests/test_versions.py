@@ -70,7 +70,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.14.0",
     "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.37.0",
+    "packages/ui/pyproject.toml": "0.38.0",
     "apps/desktop/pyproject.toml": "0.13.0",
 }
 

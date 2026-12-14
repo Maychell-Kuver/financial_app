@@ -101,12 +101,14 @@ def map_installment_to_row(
     total_paid: int,
     today: date,
     debtor_label: str = "",
+    participant_label: str = "",
 ) -> InstallmentRow:
     """Map an installment + its parent expense to a display InstallmentRow.
 
     Pure: the caller resolves the labels and total paid and passes them in.
     The plan position renders as "n/total", the amount in pt-BR reais, the due
     date as DD/MM/YYYY, and the status via ``classify_installment_status``.
+    ``participant_label`` names who holds a rateio part (see ``InstallmentRow``).
     """
     return InstallmentRow(
         name=expense.name,
@@ -124,7 +126,20 @@ def map_installment_to_row(
         amount_cents=installment.amount,
         due_date=installment.due_date,
         installment_number=installment.number,
+        group_id=expense.group_id,
+        participant_label=participant_label,
     )
+
+
+def resolve_participant_label(expense: Expense, refs: RefLookup) -> str:
+    """Who holds this expense's part: the debtor, else the owner (rateio only).
+
+    Example:
+        >>> resolve_participant_label(owner_part, refs)  # debtor_id is None
+        'Maychell'
+    """
+    holder_id = expense.debtor_id if expense.debtor_id is not None else expense.person_id
+    return refs.people.get(holder_id, _MISSING_DEBTOR_MARKER)
 
 
 class InstallmentListViewModel:
@@ -200,6 +215,7 @@ class InstallmentListViewModel:
             total_paid,
             today,
             debtor_label=resolve_debtor_label(expense, self._refs),
+            participant_label=resolve_participant_label(expense, self._refs),
         )
 
     def _fallback_expense(self, installment: Installment) -> Expense:

@@ -22,6 +22,7 @@ from db.session import create_db_engine, create_session_factory
 from ui.appearance import apply_row_stripes
 from ui.dto import InstallmentRow
 from ui.expense_filter import apply_filter, filter_options, summarize_totals
+from ui.expense_grouping import GroupKey, flatten, group_key, group_rows, is_summary
 from ui.expense_sort import SortState
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
 from ui.viewmodels.references import ReferenceDataViewModel
@@ -33,6 +34,7 @@ from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
 from ui.windows.delete_flow import DeleteFlow, DeleteQuestions
 from ui.windows._expense_form_memory import ExpenseFormMemory
+from ui.windows._expense_row_text import row_texts
 from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows._table_sorter import TableSorter
@@ -175,20 +177,6 @@ def _build_ref_lookup(session: Session) -> RefLookup:
     )
 
 
-def _row_values(row: InstallmentRow) -> tuple[str, ...]:
-    """Render one InstallmentRow as the ordered column strings for the table."""
-    return (
-        row.name,
-        row.installment_label,
-        row.amount_display,
-        row.due_date_display,
-        row.payment_method_label,
-        row.category_label,
-        row.debtor_label,
-        row.status,
-    )
-
-
 class MainWindow(QMainWindow):
     """The application's main window: menu bar, period selector and table.
 
@@ -249,6 +237,10 @@ class MainWindow(QMainWindow):
         self.filter_bar = ExpenseFilterBar(self)
         # The loaded month's rows; the filter re-applies to them in memory.
         self._period_rows: list[InstallmentRow] = []
+        # Rateios shown open; kept here so reload, filter and sort do not close them.
+        self._expanded: set[GroupKey] = set()
+        # Per table row: the rateio key of a summary row, else None.
+        self._row_keys: list[GroupKey | None] = []
         self.delete_action = QAction("Apagar gasto", self)
         self.table = self._build_table()
         # Header clicks sort the table; the window re-renders through the filter.
@@ -267,6 +259,7 @@ class MainWindow(QMainWindow):
         self.filter_bar.filter_changed.connect(self._on_filter_changed)
         self.nav_bar.tab_selected.connect(self._show_tab)
         self.launch_action.triggered.connect(self._open_expense_dialog)
+        self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
         self.delete_action.triggered.connect(self._delete_selected_row)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
@@ -305,6 +298,18 @@ class MainWindow(QMainWindow):
         return ExpenseDialog(
             self._session_factory, parent=self, installment_id=installment_id
         )
+
+    def _on_cell_clicked(self, row: int, _column: int) -> None:
+        """Open or close the rateio of a clicked summary row; other rows ignore it.
+
+        A double click clicks twice, so the two toggles cancel out and the
+        rateio keeps its state while the edit dialog opens.
+        """
+        key = self._row_keys[row] if 0 <= row < len(self._row_keys) else None
+        if key is None:
+            return
+        self._expanded.symmetric_difference_update({key})
+        self._refresh_table()
 
     def _on_row_double_clicked(self, row: int, _column: int) -> None:
         """Open the edit dialog of the double-clicked row, whatever its column."""
@@ -538,10 +543,13 @@ class MainWindow(QMainWindow):
     def _refresh_table(self) -> None:
         """Show the loaded rows that pass the filter, plus the result summary."""
         chosen = self.filter_bar.current_filter()
-        shown = self._sorter.sort(apply_filter(self._period_rows, chosen))
-        self._fill_table(shown)
-        self.filter_bar.set_result_count(len(shown), len(self._period_rows), chosen)
-        self.filter_bar.set_totals(summarize_totals(shown))
+        visible = apply_filter(self._period_rows, chosen)
+        entries = self._sorter.sort(group_rows(visible))  # a rateio is one entry
+        self._fill_table(flatten(entries, self._expanded))
+        total = len(group_rows(self._period_rows))
+        self.filter_bar.set_result_count(len(entries), total, chosen)
+        # Money comes from the parts, never the summaries, so nothing counts twice.
+        self.filter_bar.set_totals(summarize_totals(visible))
 
     def _rows_for_period(self, year: int, month: int) -> list[InstallmentRow]:
         """Read the period's installment rows in a short-lived read session."""
@@ -555,8 +563,9 @@ class MainWindow(QMainWindow):
     def _fill_table(self, rows: list[InstallmentRow]) -> None:
         """Replace the table contents with the given rows."""
         self.table.setRowCount(len(rows))
+        self._row_keys = [group_key(r) if is_summary(r) else None for r in rows]
         for row_index, row in enumerate(rows):
-            for column_index, value in enumerate(_row_values(row)):
+            for column_index, value in enumerate(row_texts(row, self._expanded)):
                 self.table.setItem(
                     row_index, column_index, QTableWidgetItem(value)
                 )
