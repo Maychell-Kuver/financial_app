@@ -50,6 +50,8 @@ def prefill_for_edit(dialog: "ExpenseDialog", target: EditTarget) -> None:
     _select_or_add(dialog.payment_method_combo, expense.payment_method_id)
     if expense.debtor_id is not None:
         _select_or_add(dialog.debtor_combo, expense.debtor_id)
+    if expense.creditor_id is not None:
+        _select_or_add(dialog.creditor_combo, expense.creditor_id)
     if expense.modality is not None:
         dialog.modality_combo.setCurrentIndex(dialog.modality_combo.findData(expense.modality))
     _fill_dates(dialog, target)

@@ -54,6 +54,13 @@ class ReferenceDataViewModel:
         """
         return self._to_refs(PersonRepository(self._session).list_active_debtors())
 
+    def creditors(self) -> list[PersonRef]:
+        """Return active people who can be creditors, for the creditor combo.
+
+        A creditor is someone the user owes; a person may also own or be a debtor.
+        """
+        return self._to_refs(PersonRepository(self._session).list_active_creditors())
+
     def all_people_lookup(self) -> dict[int, str]:
         """Map every person id (any type, active or not) to its full name (Req 7.4).
 

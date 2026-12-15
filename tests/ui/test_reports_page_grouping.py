@@ -35,7 +35,9 @@ def test_combo_offers_both_groupings_and_defaults_to_category(
     page = ReportsPage(session_factory=session_factory)
 
     items = [page.group_combo.itemText(i) for i in range(page.group_combo.count())]
-    assert items == ["Categoria", "Método de pagamento"]
+    # The creditor grouping ("Quem devo (em aberto)") is sorted last, so the
+    # indexes of the first two options stay as they were.
+    assert items == ["Categoria", "Método de pagamento", "Quem devo (em aberto)"]
     assert page.group_combo.currentIndex() == 0
 
 

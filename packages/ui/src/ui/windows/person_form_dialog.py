@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -34,6 +35,7 @@ from ui.viewmodels.person_management import (
 )
 from ui.windows._card_style import apply_minimum_font
 
+_PAYMENT_INFO_HEIGHT: int = 64
 PERCENT_ERROR_MESSAGE: str = (
     "Percentual de oferta inválido: informe um número inteiro de 0 a 100."
 )
@@ -109,6 +111,13 @@ class PersonFormDialog(QDialog):
         self.owner_check = QCheckBox("Membro (pode ser dono)")
         self.owner_check.setChecked(True)
         self.debtor_check = QCheckBox("Devedor (pode ser devedor)")
+        self.creditor_check = QCheckBox("Credor (pode receber)")
+        # Free text on how the user pays this creditor ("Pix para CPF: ...").
+        self.payment_info_edit = QPlainTextEdit()
+        self.payment_info_edit.setPlaceholderText(
+            "Ex.: Pix para CPF 000.000.000-00 ou depositar na conta X"
+        )
+        self.payment_info_edit.setFixedHeight(_PAYMENT_INFO_HEIGHT)
         self.gross_salary_edit = QLineEdit("0,00")
         self.deductions_edit = QLineEdit("0,00")
         self.tither_check = QCheckBox("Dizimista")
@@ -136,6 +145,8 @@ class PersonFormDialog(QDialog):
         form.addRow("Nome", self.name_edit)
         form.addRow("Papéis", self.owner_check)
         form.addRow("", self.debtor_check)
+        form.addRow("", self.creditor_check)
+        form.addRow("Como pagar", self.payment_info_edit)
         form.addRow("Salário bruto", self.gross_salary_edit)
         form.addRow("Descontos", self.deductions_edit)
         form.addRow(self.tither_check, self.tithe_label)
@@ -160,6 +171,8 @@ class PersonFormDialog(QDialog):
         self.name_edit.setText(values.name)
         self.owner_check.setChecked(values.can_own)
         self.debtor_check.setChecked(values.can_be_debtor)
+        self.creditor_check.setChecked(values.can_be_creditor)
+        self.payment_info_edit.setPlainText(values.payment_info)
         self.gross_salary_edit.setText(values.gross_salary_text)
         self.deductions_edit.setText(values.salary_deductions_text)
         self.tither_check.setChecked(values.is_tither)
@@ -255,6 +268,8 @@ class PersonFormDialog(QDialog):
             name=self.name_edit.text(),
             can_own=self.owner_check.isChecked(),
             can_be_debtor=self.debtor_check.isChecked(),
+            can_be_creditor=self.creditor_check.isChecked(),
+            payment_info=self.payment_info_edit.toPlainText(),
             gross_salary_text=self.gross_salary_edit.text(),
             salary_deductions_text=self.deductions_edit.text(),
             is_tither=self.tither_check.isChecked(),

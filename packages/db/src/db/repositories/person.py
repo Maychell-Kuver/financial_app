@@ -15,7 +15,9 @@ from db.models import Person
 from db.repositories._mappers import model_to_person, person_to_model
 from db.repositories.errors import InvalidRecordValueError, RecordNotFoundError
 
-_ROLES_EXPECTED: str = "at least one of can_own, can_be_debtor set to true"
+_ROLES_EXPECTED: str = (
+    "at least one of can_own, can_be_debtor, can_be_creditor set to true"
+)
 
 
 class PersonRepository:
@@ -103,6 +105,13 @@ class PersonRepository:
         """
         return self._list_active_where(Person.can_be_debtor == 1)
 
+    def list_active_creditors(self) -> list[DomainPerson]:
+        """Return active people who can be creditors (someone the user owes).
+
+        Ordered by name; a person may also own or be a debtor.
+        """
+        return self._list_active_where(Person.can_be_creditor == 1)
+
     def set_active(self, person_id: int, active: bool) -> None:
         """Toggle only the active flag.
 
@@ -145,7 +154,7 @@ class PersonRepository:
         except IntegrityError as exc:
             if "CHECK" not in str(exc.orig).upper():
                 raise
-            roles = (person.can_own, person.can_be_debtor)
+            roles = (person.can_own, person.can_be_debtor, person.can_be_creditor)
             raise InvalidRecordValueError("roles", roles, _ROLES_EXPECTED) from exc
 
 
@@ -153,6 +162,8 @@ _EDITABLE_FIELDS: tuple[str, ...] = (
     "name",
     "can_own",
     "can_be_debtor",
+    "can_be_creditor",
+    "payment_info",
     "gross_salary",
     "salary_deductions",
     "is_tither",

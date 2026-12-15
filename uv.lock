@@ -52,12 +52,12 @@ wheels = [
 
 [[package]]
 name = "core"
-version = "0.16.0"
+version = "0.17.0"
 source = { editable = "packages/core" }
 
 [[package]]
 name = "db"
-version = "0.16.0"
+version = "0.17.0"
 source = { editable = "packages/db" }
 dependencies = [
     { name = "alembic" },
@@ -595,7 +595,7 @@ wheels = [
 
 [[package]]
 name = "ui"
-version = "0.46.0"
+version = "0.47.0"
 source = { editable = "packages/ui" }
 dependencies = [
     { name = "core" },

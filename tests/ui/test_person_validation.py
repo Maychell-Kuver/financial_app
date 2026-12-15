@@ -200,7 +200,7 @@ def test_person_without_any_role_is_rejected_naming_both_roles() -> None:
     person, errors = validate_person_form(values, [], None)
 
     assert person is None
-    assert [e.message for e in errors] == ["Selecione ao menos um papel: Membro ou Devedor."]
+    assert [e.message for e in errors] == ["Selecione ao menos um papel: Membro, Devedor ou Credor."]
 
 
 @pytest.mark.parametrize("roles", [(True, False), (False, True), (True, True)])

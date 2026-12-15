@@ -69,6 +69,10 @@ __all__ = [
 
 # payment_method.type of a Vale; it settles on the purchase date like debit.
 VOUCHER_TYPE = "voucher"
+# A debt to a person: due date typed like a boleto, never paid automatically.
+PERSON_DEBT_TYPE = "person_debt"
+# Methods whose first due date is the one the user types (no purchase-date fallback).
+_TYPED_DUE_DATE_TYPES = ("boleto", PERSON_DEBT_TYPE)
 
 
 def split_centavos(total_amount: int, total_installments: int) -> list[int]:
@@ -133,6 +137,7 @@ def compute_visibility(
         show_current_installment=not no_plan,
         show_recurrence_months=recurring,
         show_split=not editing,
+        show_creditor=(payment_method_type == PERSON_DEBT_TYPE),
     )
 
 
@@ -213,7 +218,7 @@ def _first_non_credit_due_date(draft: ExpenseDraft) -> date:
     date and fall back to the user date. The core helpers raise ``ValueError``
     with a readable message when the required date is missing.
     """
-    if draft.payment_method_type == "boleto":
+    if draft.payment_method_type in _TYPED_DUE_DATE_TYPES:
         return due_date_for_boleto(draft.user_due_date)
     return due_date_for_cash_or_pix_or_debit(draft.purchase_date, draft.user_due_date)
 
@@ -398,7 +403,7 @@ def _has_required_date(draft: ExpenseDraft) -> bool:
     purchase date or a user-provided due date (Requirement 10.2, mirroring the
     due-date helpers in core).
     """
-    if draft.payment_method_type == "boleto":
+    if draft.payment_method_type in _TYPED_DUE_DATE_TYPES:
         return draft.user_due_date is not None
     return draft.purchase_date is not None or draft.user_due_date is not None
 
@@ -412,6 +417,16 @@ def _check_required_date(draft: ExpenseDraft) -> str | None:
     return (
         f"Data obrigatória ausente para a forma '{draft.payment_method_type}':"
         " informe a data de compra ou a data de vencimento."
+    )
+
+
+def _check_creditor(draft: ExpenseDraft) -> str | None:
+    """A debt to a person needs the creditor chosen."""
+    if draft.payment_method_type != PERSON_DEBT_TYPE or draft.creditor_id is not None:
+        return None
+    return (
+        f"Credor obrigatório para dívida com pessoa: recebido {draft.creditor_id!r}."
+        " Selecione o credor."
     )
 
 
@@ -458,6 +473,7 @@ _VALIDATION_RULES = (
     check_recurrence,
     _check_ref_month,
     _check_required_date,
+    _check_creditor,
     _check_voucher_purchase_date,
     _check_voucher_installments,
     _check_split,
@@ -484,8 +500,16 @@ def _draft_to_expense(draft: ExpenseDraft) -> Expense:
         group_id=None,
         purchase_date=draft.purchase_date,
         debtor_id=draft.debtor_id,
+        creditor_id=_creditor_of(draft),
         modality=draft.modality,
     )
+
+
+def _creditor_of(draft: ExpenseDraft) -> int | None:
+    """The creditor to store: only a person_debt expense has one."""
+    if draft.payment_method_type != PERSON_DEBT_TYPE:
+        return None
+    return draft.creditor_id
 
 
 def _register_auto_payment(

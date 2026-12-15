@@ -20,11 +20,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from db.session import create_db_engine, create_session_factory
 
 from ui.appearance import apply_row_stripes
-from ui.dto import InstallmentRow
+from ui.dto import InstallmentRow, PaymentActionResult
 from ui.expense_filter import apply_filter, filter_options, summarize_totals
 from ui.expense_grouping import GroupKey, flatten, group_key, group_rows, is_summary
 from ui.expense_sort import SortState
 from ui.viewmodels.expense_list import InstallmentListViewModel, RefLookup
+from ui.viewmodels.installment_payment import InstallmentPaymentViewModel
 from ui.viewmodels.references import ReferenceDataViewModel
 from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.expense_filter_bar import ExpenseFilterBar
@@ -52,6 +53,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QMainWindow,
     QMenu,
+    QMessageBox,
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -252,6 +254,7 @@ class MainWindow(QMainWindow):
         self._delete_flow = DeleteFlow(
             self._session_factory, delete_prompts or DeletePrompts(self)
         )
+        self._payments = InstallmentPaymentViewModel(self._session_factory)
         self.selector = MonthSelector(self)
         self.filter_bar = ExpenseFilterBar(self)
         # The loaded month's rows; the filter re-applies to them in memory.
@@ -261,6 +264,8 @@ class MainWindow(QMainWindow):
         # Per table row: the rateio key of a summary row, else None.
         self._row_keys: list[GroupKey | None] = []
         self.delete_action = QAction("Apagar gasto", self)
+        self.mark_paid_action = QAction("Marcar como paga", self)
+        self.undo_paid_action = QAction("Desfazer pagamento", self)
         self.table = self._build_table()
         # Header clicks sort the table; the window re-renders through the filter.
         self._sorter = TableSorter(self.table, self._refresh_table)
@@ -282,6 +287,8 @@ class MainWindow(QMainWindow):
         self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
         self.delete_action.triggered.connect(self._delete_selected_row)
+        self.mark_paid_action.triggered.connect(self._mark_selected_paid)
+        self.undo_paid_action.triggered.connect(self._undo_selected_payment)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
         self.cards_action.triggered.connect(self._open_cards_dialog)
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
@@ -345,8 +352,11 @@ class MainWindow(QMainWindow):
             )
 
     def _build_context_menu(self) -> QMenu:
-        """The right-click menu of a table row: just "Apagar gasto"."""
+        """The right-click menu of a table row: pay, undo the payment, delete."""
         menu = QMenu(self.table)
+        menu.addAction(self.mark_paid_action)
+        menu.addAction(self.undo_paid_action)
+        menu.addSeparator()
         menu.addAction(self.delete_action)
         return menu
 
@@ -364,6 +374,25 @@ class MainWindow(QMainWindow):
         item = self.table.item(rows[0].row(), 0) if rows else None
         found = item.data(Qt.ItemDataRole.UserRole) if item else None
         return found if isinstance(found, int) else None
+
+    def _mark_selected_paid(self) -> None:
+        """Pay the selected installment in full (today); reload on success."""
+        installment_id = self._selected_installment_id()
+        if installment_id is not None:
+            self._finish_payment_action(self._payments.mark_paid(installment_id))
+
+    def _undo_selected_payment(self) -> None:
+        """Remove the payment of the selected installment; reload on success."""
+        installment_id = self._selected_installment_id()
+        if installment_id is not None:
+            self._finish_payment_action(self._payments.undo_paid(installment_id))
+
+    def _finish_payment_action(self, result: PaymentActionResult) -> None:
+        """Reload after a change; show the reason when the action was refused."""
+        if not result.ok:
+            QMessageBox.warning(self, "Pagamento", result.message)
+            return
+        self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     def _delete_selected_row(self) -> None:
         """Run the delete questions for the selected row; reload when it changed."""

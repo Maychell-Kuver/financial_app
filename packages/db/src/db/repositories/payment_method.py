@@ -1,7 +1,7 @@
 """PaymentMethodRepository — persistence for the payment_method table.
 
-type must be one of 'cash' | 'pix' | 'boleto' | 'card' (enforced by the schema
-CHECK constraint, not re-validated here).
+type must be one of 'cash' | 'pix' | 'boleto' | 'card' | 'voucher' | 'person_debt'
+(enforced by the schema CHECK constraint, not re-validated here).
 """
 
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +16,8 @@ from db.repositories.errors import (
 )
 
 PAYMENT_METHOD_NAME_MAX_LENGTH: int = 100
+PERSON_DEBT_TYPE: str = "person_debt"
+PERSON_DEBT_NAME: str = "Dívida com pessoa"
 
 
 class PaymentMethodRepository:
@@ -35,6 +37,25 @@ class PaymentMethodRepository:
         self._session.add(method)
         self._session.flush()
         return method.id
+
+    def ensure_person_debt_method(self) -> int:
+        """Return the id of the 'person_debt' method, creating it if absent.
+
+        Idempotent: any existing method of that type is reused whatever its
+        name. When "Dívida com pessoa" is already taken by another type, the
+        new one is named "Dívida com pessoa (credor)".
+
+        Example:
+            >>> PaymentMethodRepository(session).ensure_person_debt_method()
+            4
+        """
+        for method_id, _name, method_type in self.list_all():
+            if method_type == PERSON_DEBT_TYPE:
+                return method_id
+        name = PERSON_DEBT_NAME
+        if self.find_id_by_name_casefold(name) is not None:
+            name = f"{PERSON_DEBT_NAME} (credor)"
+        return self.add(name=name, type=PERSON_DEBT_TYPE)
 
     def list_all(self) -> list[tuple[int, str, str]]:
         """Return every payment method as (id, name, type) for dropdowns.

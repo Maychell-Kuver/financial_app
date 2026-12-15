@@ -82,6 +82,7 @@ class DialogReferences:
     cards: list[CardRef]
     owners: list[PersonRef] = field(default_factory=list)
     debtors: list[PersonRef] = field(default_factory=list)
+    creditors: list[PersonRef] = field(default_factory=list)
 
 
 def _fill_ref_combo(combo: QComboBox, items: list[tuple[str, int]]) -> None:
@@ -120,6 +121,13 @@ def _build_debtor_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QCom
     """Create the debtor combo (active debtors only) keyed by person id."""
     combo = QComboBox(dialog)
     _fill_ref_combo(combo, _sorted_refs([(p.name, p.id) for p in refs.debtors]))
+    return combo
+
+
+def _build_creditor_combo(dialog: "ExpenseDialog", refs: DialogReferences) -> QComboBox:
+    """Create the creditor combo (active creditors only) keyed by person id."""
+    combo = QComboBox(dialog)
+    _fill_ref_combo(combo, _sorted_refs([(p.name, p.id) for p in refs.creditors]))
     return combo
 
 
@@ -179,8 +187,10 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     dialog.payment_method_combo = _build_payment_combo(dialog, refs)
     dialog.modality_combo = _build_modality_combo(dialog)
     dialog.debtor_combo = _build_debtor_combo(dialog, refs)
+    dialog.creditor_combo = _build_creditor_combo(dialog, refs)
     dialog.modality_label = QLabel("Modalidade", dialog)
     dialog.debtor_label = QLabel("Devedor", dialog)
+    dialog.creditor_label = QLabel("Credor", dialog)
     attach_rateio_widgets(dialog)
     dialog.preview_label = QLabel("", dialog)
     dialog.error_label = QLabel("", dialog)
@@ -208,6 +218,7 @@ def _lay_out_form(dialog: "ExpenseDialog") -> None:
     form.addRow(dialog.value_type_label, dialog.value_type_combo)
     form.addRow(dialog.modality_label, dialog.modality_combo)
     form.addRow(dialog.debtor_label, dialog.debtor_combo)
+    form.addRow(dialog.creditor_label, dialog.creditor_combo)
     form.addRow("Data de compra", dialog.purchase_date_edit)
     form.addRow("Data de vencimento", dialog.due_date_edit)
     add_rateio_rows(form, dialog)
@@ -253,6 +264,13 @@ def _debtor_of(dialog: "ExpenseDialog", requires_debtor: bool) -> int | None:
     if not requires_debtor:
         return None
     return dialog.debtor_combo.currentData()
+
+
+def _creditor_of(dialog: "ExpenseDialog", payment_type: str) -> int | None:
+    """Return the selected creditor id for a debt to a person, else None."""
+    if payment_type != "person_debt":
+        return None
+    return dialog.creditor_combo.currentData()
 
 
 def _payment_method_of(
@@ -323,6 +341,7 @@ def draft_from_dialog(
         recurrence_months=recurrence_months,
         detailed=detailed,
         items=list(dialog.items) if detailed else [],
+        creditor_id=_creditor_of(dialog, method.type),
     )
 
 

@@ -26,6 +26,8 @@ class LegendRow:
     amount_display: str
     percent_display: str
     slice: CategorySlice | None = None
+    # The installment of a creditor-grouping row (selectable, payable); else None.
+    installment_id: int | None = None
 
 
 def _mark(key: LegendKey, expanded: set[LegendKey]) -> str:
@@ -39,7 +41,12 @@ def _group_rows(
     """A group row, followed by its subgroups when the group is open."""
     if not group.subgroups:
         label = CHILD_INDENT + group.label
-        return [LegendRow(None, label, group.amount_display, group.percent_display)]
+        return [
+            LegendRow(
+                None, label, group.amount_display, group.percent_display,
+                installment_id=group.installment_id,
+            )
+        ]
     key: LegendKey = ("grp", category.category_label, group.label)
     label = CHILD_INDENT + _mark(key, expanded) + group.label
     rows = [LegendRow(key, label, group.amount_display, group.percent_display)]

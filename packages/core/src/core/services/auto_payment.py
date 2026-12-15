@@ -9,7 +9,8 @@ ones stay pending. Boleto and credit card are never auto-paid.
 MonthYear = tuple[int, int]  # (month 1-12, year)
 
 _ALWAYS_PAID_TYPES = frozenset({"cash", "voucher"})
-_NEVER_PAID_TYPES = frozenset({"boleto"})
+# A debt to a person stays open until the user gives the baixa by hand.
+_NEVER_PAID_TYPES = frozenset({"boleto", "person_debt"})
 
 
 def _card_is_paid(modality: str | None) -> bool:
@@ -52,5 +53,5 @@ def is_auto_paid(
         return _pix_is_paid(total_installments, installment_ref, expense_ref)
     raise ValueError(
         f"unknown payment method type: {payment_method_type!r};"
-        " expected 'cash', 'pix', 'boleto', 'card' or 'voucher'"
+        " expected 'cash', 'pix', 'boleto', 'card', 'voucher' or 'person_debt'"
     )

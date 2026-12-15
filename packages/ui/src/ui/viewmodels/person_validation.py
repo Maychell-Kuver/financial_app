@@ -13,6 +13,7 @@ from ui.dto import PersonFieldError, PersonFormValues
 from ui.formatting import reais_str_to_centavos
 
 NAME_MAX_LENGTH: int = 100
+PAYMENT_INFO_MAX_LENGTH: int = 500
 PERCENT_MIN: int = 0
 PERCENT_MAX: int = 100
 
@@ -44,10 +45,23 @@ def _check_name(
 
 
 def _check_roles(values: PersonFormValues) -> PersonFieldError | None:
-    """A person needs at least one role: can own (Membro) or be a debtor (Devedor)."""
-    if values.can_own or values.can_be_debtor:
+    """A person needs a role: Membro (owns), Devedor (owes you) or Credor (you owe)."""
+    if values.can_own or values.can_be_debtor or values.can_be_creditor:
         return None
-    return PersonFieldError("roles", "Selecione ao menos um papel: Membro ou Devedor.")
+    return PersonFieldError(
+        "roles", "Selecione ao menos um papel: Membro, Devedor ou Credor."
+    )
+
+
+def _check_payment_info(values: PersonFormValues) -> PersonFieldError | None:
+    """Free text on how to pay the creditor, at most PAYMENT_INFO_MAX_LENGTH chars."""
+    size = len(values.payment_info.strip())
+    if size <= PAYMENT_INFO_MAX_LENGTH:
+        return None
+    return _error(
+        "payment_info", "Como pagar", f"{size} caracteres",
+        f"no máximo {PAYMENT_INFO_MAX_LENGTH} caracteres",
+    )
 
 
 def _check_money(field: str, label: str, raw: str) -> tuple[int | None, PersonFieldError | None]:
@@ -108,7 +122,9 @@ def validate_person_form(
     """
     errors: list[PersonFieldError] = []
     name_error = _check_name(values, existing_names, editing_id)
-    errors.extend(e for e in (name_error, _check_roles(values)) if e)
+    errors.extend(
+        e for e in (name_error, _check_roles(values), _check_payment_info(values)) if e
+    )
     gross, gross_error = _check_money("gross_salary", "Salário bruto", values.gross_salary_text)
     deductions, ded_error = _check_money("salary_deductions", "Descontos", values.salary_deductions_text)
     errors.extend(e for e in (gross_error, ded_error) if e)
@@ -121,6 +137,8 @@ def validate_person_form(
         name=values.name.strip(),
         can_own=values.can_own,
         can_be_debtor=values.can_be_debtor,
+        can_be_creditor=values.can_be_creditor,
+        payment_info=values.payment_info.strip(),
         gross_salary=gross,
         salary_deductions=deductions,
         is_tither=values.is_tither,

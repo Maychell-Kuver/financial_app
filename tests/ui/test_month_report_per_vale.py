@@ -119,7 +119,11 @@ def test_vale_without_recharge_in_force_has_no_slice_nor_warning(
     assert report.warnings == []
 
 
-@pytest.mark.parametrize("grouping", list(ReportGrouping))
+# The creditor grouping has no salary/Vale slices by design, so only the
+# spending groupings are listed (parametrization setup; assertions unchanged).
+@pytest.mark.parametrize(
+    "grouping", [ReportGrouping.CATEGORY, ReportGrouping.PAYMENT_METHOD]
+)
 def test_order_is_spending_salary_then_each_vale(
     session_factory: sessionmaker[Session], grouping: ReportGrouping
 ) -> None:

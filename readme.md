@@ -80,7 +80,7 @@ Treze tabelas: `person`, `category`, `payment_method`, `card`, `voucher_card`, `
 - Pagamentos vão para `payment` (suporta quitação parcial em múltiplas etapas).
 - `card` é subtipo 1:1 de `payment_method` — colunas de fechamento/vencimento ficam em `card`.
 - `voucher_card` é subtipo 1:1 de `payment_method` (tipo `voucher`, o Vale). A recarga fica em `voucher_recharge_term`: valor e dia valem a partir de um mês/ano, com uma linha por mudança (nunca uma por mês).
-- `person` tem os papéis `can_own` (pode ser dona de gastos) e `can_be_debtor` (pode ser devedora), ao menos um obrigatório. Uma mesma pessoa pode ter os dois. Também guarda salário bruto, descontos, dizimista, ofertante, percentual de oferta e `active`.
+- `person` tem os papéis `can_own` (pode ser dona de gastos), `can_be_debtor` (pode ser devedora) e `can_be_creditor` (credora: alguém a quem você deve, com `payment_info` em texto livre sobre como pagar), ao menos um obrigatório. Uma mesma pessoa pode ter mais de um. Uma dívida com pessoa é um gasto de forma `person_debt` com `expense.creditor_id`. Também guarda salário bruto, descontos, dizimista, ofertante, percentual de oferta e `active`.
 - Divisão entre N pessoas gera gastos irmãos com o mesmo `group_id`.
 
 Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
@@ -128,6 +128,10 @@ mês/ano próprio. Os percentuais somam sempre 100,0%.
     sem grupos nem subgrupos. As fatias azuis não abrem
 - **Por devedor**: tabela abaixo da rosquinha com Total, Pago e Em aberto de cada devedor no mês,
   mais a linha de totais; cada devedor abre a lista dos seus gastos. Gastos sem devedor ficam de fora
+- **Quem devo (em aberto)**: terceira opção de "Agrupar por". A rosca mostra uma fatia por credor, com o que falta
+  pagar na competência do mês selecionado (como os outros agrupamentos; sem as fatias azuis de salário/Vale). Clicar
+  no credor abre o texto "Como pagar" e as parcelas em aberto. Selecione uma parcela, escolha a data do pagamento e
+  clique em "Marcar paga". Para desfazer, use "Desfazer pagamento" no menu de contexto da lista de gastos
 - Sem gastos no mês aparece "Sem gastos no período"
 
 ### Gastos
@@ -210,6 +214,11 @@ A lista de pessoas tem as colunas **Total Dízimo** e **Total Oferta**: o dízim
 somados aos dos Vales do mês atual. O líquido é bruto − descontos − esses dois totais + recarga dos
 Vales. Mostra "—" para quem não é dizimista (dízimo) ou ofertante (oferta).
 A tabela principal de gastos tem a coluna **Devedor**.
+
+**Dívida com pessoa**: marque a pessoa como "Credor (pode receber)" e escreva em "Como pagar" o que quiser
+("Pix para CPF: ...", "Depositar na conta X"). No novo gasto, escolha a forma "Dívida com pessoa" (criada ao salvar o
+primeiro credor), o credor, a data de vencimento, o número de parcelas e a parcela atual (N de X). O clique direito
+em uma linha da lista de gastos oferece "Marcar como paga" e "Desfazer pagamento".
 
 ### Gasto recorrente
 

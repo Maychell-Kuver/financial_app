@@ -70,6 +70,7 @@ def _load_references(session_factory: sessionmaker[Session]) -> DialogReferences
             people=references.people(),
             owners=references.owners(),
             debtors=references.debtors(),
+            creditors=references.creditors(),
             # Deactivated categories stay out of new expenses (lookups keep them).
             categories=[c for c in references.categories() if c.active],
             payment_methods=references.payment_methods(),
@@ -286,6 +287,8 @@ class ExpenseDialog(QDialog):
         show_debtor = visibility.show_debtor and not split_on
         self.debtor_label.setVisible(show_debtor)
         self.debtor_combo.setVisible(show_debtor)
+        self.creditor_label.setVisible(visibility.show_creditor)
+        self.creditor_combo.setVisible(visibility.show_creditor)
         self._apply_installment_lock(visibility.lock_installments)
         apply_mode(self)  # last: detailed mode hides the value-type selector again
 

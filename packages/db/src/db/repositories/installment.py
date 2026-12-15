@@ -1,10 +1,13 @@
 """InstallmentRepository — persistence for installments with ISO date mapping."""
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core.domain import Installment
 
+from db.models import Expense as ExpenseModel
 from db.models import Installment as InstallmentModel
+from db.models import Payment as PaymentModel
 from db.repositories._mappers import installment_to_model, model_to_installment
 from db.repositories.errors import RecordNotFoundError
 
@@ -110,6 +113,29 @@ class InstallmentRepository:
         rows = (
             self._session.query(InstallmentModel)
             .filter(InstallmentModel.due_date.like(f"{prefix}%"))
+            .order_by(InstallmentModel.due_date, InstallmentModel.number)
+            .all()
+        )
+        return [model_to_installment(row) for row in rows]
+
+    def list_open_creditor_installments(self) -> list[Installment]:
+        """Return the unpaid installments of expenses that have a creditor.
+
+        An installment is open while its payments sum to less than its amount,
+        whatever its month. Backs the "Em aberto" report. Ordered by due date
+        then number.
+
+        Example: ``repo.list_open_creditor_installments()``.
+        """
+        paid = (
+            select(func.coalesce(func.sum(PaymentModel.amount), 0))
+            .where(PaymentModel.installment_id == InstallmentModel.id)
+            .scalar_subquery()
+        )
+        rows = (
+            self._session.query(InstallmentModel)
+            .join(ExpenseModel, ExpenseModel.id == InstallmentModel.expense_id)
+            .filter(ExpenseModel.creditor_id.is_not(None), InstallmentModel.amount > paid)
             .order_by(InstallmentModel.due_date, InstallmentModel.number)
             .all()
         )

@@ -42,7 +42,7 @@ class ExpenseRepository:
         updated = expense_to_model(expense)
         for column in (
             "group_id", "recurrence_id", "name", "total_amount", "purchase_date", "ref_month",
-            "ref_year", "person_id", "debtor_id", "category_id",
+            "ref_year", "person_id", "debtor_id", "creditor_id", "category_id",
             "payment_method_id", "modality", "total_installments",
         ):
             setattr(model, column, getattr(updated, column))

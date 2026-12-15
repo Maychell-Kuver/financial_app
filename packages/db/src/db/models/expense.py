@@ -33,6 +33,10 @@ class Expense(Base):
     debtor_id: Mapped[int | None] = mapped_column(
         ForeignKey("person.id"), nullable=True
     )
+    # Who the user owes (a person_debt expense); NULL for every other expense.
+    creditor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("person.id"), nullable=True
+    )
     category_id: Mapped[int] = mapped_column(
         ForeignKey("category.id"), nullable=False
     )

@@ -40,6 +40,26 @@ def _owner_error(session: Session, draft: ExpenseDraft) -> str | None:
     )
 
 
+def _creditor_errors(session: Session, draft: ExpenseDraft) -> list[str]:
+    """For a debt to a person: the creditor must be active and not the owner.
+
+    Example:
+        >>> _creditor_errors(session, draft)  # creditor 3 is also owner 3
+        ['Dono e credor não podem ser a mesma pessoa: 3.']
+    """
+    if draft.payment_method_type != "person_debt":
+        return []
+    active = _ids_of(PersonRepository(session).list_active_creditors())
+    if draft.creditor_id not in active:
+        return [
+            f"Credor inválido: {draft.creditor_id}."
+            " Selecione um credor ativo para esta dívida."
+        ]
+    if draft.creditor_id == draft.person_id:
+        return [f"Dono e credor não podem ser a mesma pessoa: {draft.person_id}."]
+    return []
+
+
 def _split_debtor_errors(session: Session, draft: ExpenseDraft) -> list[str]:
     """Reject every split debtor id that is not an active debtor, naming each."""
     active = _active_debtor_ids(session)
@@ -98,4 +118,5 @@ def check_people(session: Session, draft: ExpenseDraft) -> list[str]:
     if draft.split:
         found.extend(_split_debtor_errors(session, draft))
     found.extend(_same_person_errors(session, draft))
+    found.extend(_creditor_errors(session, draft))
     return found

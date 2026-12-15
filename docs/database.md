@@ -51,13 +51,15 @@ CREATE TABLE person (
     name              TEXT    NOT NULL UNIQUE,      -- nome da pessoa
     can_own           INTEGER NOT NULL DEFAULT 1,   -- 1 = pode ser dona de gastos
     can_be_debtor     INTEGER NOT NULL DEFAULT 0,   -- 1 = pode ser devedora
+    can_be_creditor   INTEGER NOT NULL DEFAULT 0,   -- 1 = pode ser credora (migração 013)
+    payment_info      TEXT    NOT NULL DEFAULT '',  -- texto livre: como pagar a credora (migração 013)
     gross_salary      INTEGER NOT NULL DEFAULT 0,   -- centavos
     salary_deductions INTEGER NOT NULL DEFAULT 0,   -- centavos
     is_tither         INTEGER NOT NULL DEFAULT 0,
     is_offerer        INTEGER NOT NULL DEFAULT 0,
     offering_percent  INTEGER NOT NULL DEFAULT 0,   -- 0 a 100
     active            INTEGER NOT NULL DEFAULT 1,
-    CONSTRAINT ck_person_has_role CHECK (can_own = 1 OR can_be_debtor = 1)
+    CONSTRAINT ck_person_has_role CHECK (can_own = 1 OR can_be_debtor = 1 OR can_be_creditor = 1)
 );
 
 -- ============================================================
@@ -74,13 +76,14 @@ CREATE TABLE category (
 
 -- ============================================================
 -- Table: payment_method (forma de pagamento)
--- Tipo: 'cash' | 'pix' | 'boleto' | 'card' | 'voucher' (voucher desde a migração 006)
+-- Tipo: 'cash' | 'pix' | 'boleto' | 'card' | 'voucher' | 'person_debt'
+-- (voucher desde a migração 006; person_debt = dívida com pessoa, desde a 013)
 -- ============================================================
 CREATE TABLE payment_method (
     id   INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT    NOT NULL UNIQUE,
     type TEXT    NOT NULL CONSTRAINT ck_payment_method_type
-                          CHECK (type IN ('cash', 'pix', 'boleto', 'card', 'voucher'))
+                          CHECK (type IN ('cash', 'pix', 'boleto', 'card', 'voucher', 'person_debt'))
 );
 
 -- ============================================================
@@ -144,6 +147,7 @@ CREATE TABLE expense (
     ref_year           INTEGER NOT NULL,
     person_id          INTEGER NOT NULL REFERENCES person(id),      -- responsável pelo lançamento
     debtor_id          INTEGER          REFERENCES person(id),      -- NULL = parte da própria pessoa
+    creditor_id        INTEGER          REFERENCES person(id),      -- a quem se deve (só person_debt, migração 013)
     category_id        INTEGER NOT NULL REFERENCES category(id),
     payment_method_id  INTEGER NOT NULL REFERENCES payment_method(id),
     modality           TEXT    CHECK (modality IN ('credit', 'debit')), -- NULL para não-cartão
@@ -248,6 +252,8 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 | `name` | TEXT | NOT NULL, UNIQUE | Nome da pessoa |
 | `can_own` | INTEGER | NOT NULL, DEFAULT 1 | 1 = pode ser dona de gastos (`expense.person_id`) |
 | `can_be_debtor` | INTEGER | NOT NULL, DEFAULT 0 | 1 = pode ser devedora (`expense.debtor_id`) |
+| `can_be_creditor` | INTEGER | NOT NULL, DEFAULT 0 | 1 = pode ser credora, alguém a quem se deve (`expense.creditor_id`). Migração 013 |
+| `payment_info` | TEXT | NOT NULL, DEFAULT '' | Texto livre sobre como pagar a credora ("Pix para CPF: ...", "Depositar na conta X"), até 500 caracteres. Migração 013 |
 | `gross_salary` | INTEGER | NOT NULL, DEFAULT 0 | Salário bruto em centavos |
 | `salary_deductions` | INTEGER | NOT NULL, DEFAULT 0 | Descontos em centavos |
 | `is_tither` | INTEGER | NOT NULL, DEFAULT 0 | 1 = dizimista |
@@ -255,7 +261,7 @@ CREATE INDEX idx_payment_installment   ON payment     (installment_id);
 | `offering_percent` | INTEGER | NOT NULL, DEFAULT 0 | Percentual de oferta, 0 a 100 |
 | `active` | INTEGER | NOT NULL, DEFAULT 1 | 0 = inativa (some dos combos, histórico preservado) |
 
-CHECK `ck_person_has_role`: `can_own = 1 OR can_be_debtor = 1`. As duas flags podem ser 1 ao mesmo tempo.
+CHECK `ck_person_has_role`: `can_own = 1 OR can_be_debtor = 1 OR can_be_creditor = 1`. As flags podem ser 1 ao mesmo tempo. O downgrade da migração 013 é recusado se existir pessoa que seja só credora; quem tem credor e outro papel perde a flag de credor e o `payment_info`.
 Dízimo, oferta e salário líquido **não são gravados**: `core.services.person_pay` calcula na hora.
 A migração 009 substituiu a coluna `type` (`member`/`debtor`) por essas flags; no downgrade, quem pode ser dono volta a `member` e quem tinha os dois papéis perde o de devedor.
 
@@ -276,7 +282,7 @@ A categoria **"Devem"** é builtin, identificada pelo nome (`db.repositories.BUI
 |---|---|---|---|
 | `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
 | `name` | TEXT | NOT NULL, UNIQUE | Nome da forma de pagamento |
-| `type` | TEXT | CHECK ∈ {cash, pix, boleto, card, voucher} | Tipo: `cash` = dinheiro, `pix`, `boleto`, `card` = cartão, `voucher` = Vale |
+| `type` | TEXT | CHECK ∈ {cash, pix, boleto, card, voucher, person_debt} | Tipo: `cash` = dinheiro, `pix`, `boleto`, `card` = cartão, `voucher` = Vale, `person_debt` = dívida com pessoa ("Dívida com pessoa", criada quando a primeira pessoa recebe o papel de credora) |
 
 ### 4.4 `card` (cartão)
 
@@ -327,6 +333,7 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
 | `ref_year` | INTEGER | NOT NULL | Ano de competência (informado pelo usuário) |
 | `person_id` | INTEGER | FK → person | Responsável pelo lançamento / dono do cartão |
 | `debtor_id` | INTEGER | FK → person, NULL | Quem deve; NULL = parte da própria pessoa |
+| `creditor_id` | INTEGER | FK → person, NULL | A quem o usuário deve. Só gastos de forma `person_debt` têm valor; NULL nos demais. Migração 013 |
 | `category_id` | INTEGER | FK → category | Categoria do gasto |
 | `payment_method_id` | INTEGER | FK → payment_method | Forma de pagamento usada |
 | `modality` | TEXT | CHECK ∈ {credit, debit}, NULL | `credit` ou `debit` para cartão; NULL para demais |
@@ -379,6 +386,12 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
    Gastos divididos entre pessoas também gravam `debtor_id` em categorias que não exigem devedor,
    e a tabela principal mostra o devedor sempre que existir. O devedor deve ter `can_be_debtor = 1`
    e o dono `can_own = 1`; a mesma pessoa pode ter os dois papéis, mas nunca ser dona e devedora do mesmo gasto.
+2.2. **Dívida com pessoa** (`person_debt`, `creditor_id`): o formulário mostra o campo "Credor"
+   (pessoa ativa com `can_be_creditor = 1`) e exige a data de vencimento, como no boleto; as parcelas
+   seguem mês a mês e podem começar na parcela N de X (as anteriores entram pagas). O credor nunca é o
+   dono do gasto. Nunca nasce paga: a baixa é manual ("Marcar como paga" na lista de gastos ou no relatório
+   "Em aberto"), grava um `payment` pelo saldo da parcela e pode ser desfeita (remove os pagamentos da parcela).
+   O agrupamento "Quem devo (em aberto)" dos Relatórios soma, por credor, as parcelas com saldo (`amount > soma dos pagamentos`) da competência do mês selecionado.
 2.1. **Pagamento imediato**: ao salvar, as parcelas de gastos em `cash`, `voucher` e cartão de débito
    já ganham um `payment` do valor total. Pix à vista também; pix parcelado paga só a parcela do mês de
    referência. `boleto` e crédito nunca nascem pagos (`core.services.auto_payment`, migração 007).

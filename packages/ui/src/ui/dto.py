@@ -92,6 +92,8 @@ class FieldVisibility:
     show_recurrence_months: bool = False
     # The "Rateio" checkbox: hidden for a recurring purchase and while editing.
     show_split: bool = True
+    # The "Credor" combo: only for a debt to a person ('person_debt').
+    show_creditor: bool = False
 
 
 @dataclass(frozen=True)
@@ -216,6 +218,9 @@ class GroupShare:
     amount_display: str
     percent_display: str  # of the category total
     subgroups: tuple[SubgroupShare, ...] = ()
+    # Creditor grouping only: the installment this row stands for (what the
+    # "Marcar paga" action pays); None for every other row.
+    installment_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -283,6 +288,8 @@ class ExpenseDraft:
     # In simple mode (the default) ``items`` is ignored and nothing is stored.
     detailed: bool = False
     items: list[ExpenseItem] = field(default_factory=list)
+    # Debt to a person ('person_debt' only): who the user owes; ignored otherwise.
+    creditor_id: int | None = None
 
 
 @dataclass
@@ -385,7 +392,7 @@ class PersonRow:
 
     id: int
     name: str
-    type_label: str  # "Membro" | "Devedor" | "Membro e Devedor"
+    type_label: str  # e.g. "Membro", "Devedor", "Membro e Devedor", "Credor"
     status_label: str  # "Ativa" | "Inativa"
     net_salary_text: str  # via exact_centavos_to_reais_str
     active: bool
@@ -412,6 +419,25 @@ class PersonFormValues:
     is_tither: bool
     is_offerer: bool
     offering_percent_text: str
+    # Credor: someone the user owes; ``payment_info`` is free text on how to pay.
+    # Defaulted so existing constructor calls stay valid.
+    can_be_creditor: bool = False
+    payment_info: str = ""
+
+
+@dataclass(frozen=True)
+class PaymentActionResult:
+    """Outcome of marking an installment paid or undoing it.
+
+    ``message`` is a pt-BR reason when ``ok`` is False.
+
+    Example:
+        >>> PaymentActionResult(ok=False, message="A parcela 3 já está paga.").ok
+        False
+    """
+
+    ok: bool
+    message: str = ""
 
 
 @dataclass(frozen=True)

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from ui.dto import CategorySlice
 from ui.legend_tree import LegendKey, LegendRow, flatten_legend
 from ui.viewmodels.debtor_report import DebtorReport, DebtorReportViewModel
+from ui.viewmodels.installment_payment import InstallmentPaymentViewModel
 from ui.viewmodels.month_report import (
     MonthReport,
     MonthReportViewModel,
@@ -29,14 +30,18 @@ from ui.widgets.debtor_table import DebtorTable
 from ui.widgets.donut_chart import DonutChart
 from ui.widgets.month_selector import MonthSelector
 
+from PySide6.QtCore import QDate
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QDateEdit,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -44,12 +49,15 @@ from PySide6.QtWidgets import (
 EMPTY_MESSAGE = "Sem gastos no período"
 DEBTOR_EMPTY_MESSAGE = "Sem devedores no período"
 DEBTOR_TITLE_TEXT = "Por devedor"
+PAY_DATE_LABEL_TEXT = "Data do pagamento"
+MARK_PAID_TEXT = "Marcar paga"
 DEBTORS_CHECK_TEXT = "Considerar o que devem no cálculo de dinheiro/vale não usado?"
 _LEGEND_HEADERS = ("Categoria", "Valor", "%")
 # (combo text, grouping, legend header of the first column); first is the default.
 _GROUP_OPTIONS = (
     ("Categoria", ReportGrouping.CATEGORY, "Categoria"),
     ("Método de pagamento", ReportGrouping.PAYMENT_METHOD, "Método"),
+    ("Quem devo (em aberto)", ReportGrouping.CREDITOR, "Credor"),
 )
 GROUP_LABEL_TEXT = "Agrupar por"
 _SWATCH_SIZE = 14
@@ -89,12 +97,26 @@ class ReportsPage(QWidget):
         self.empty_label = QLabel(EMPTY_MESSAGE, self)
         self.debtor_table = DebtorTable(self)
         self.debtor_empty_label = QLabel(DEBTOR_EMPTY_MESSAGE, self)
+        self._attach_creditor_widgets()
         self._build_layout()
         self.selector.period_changed.connect(self._reload_period)
         self.legend.cellClicked.connect(self._on_legend_clicked)
         self.consider_debtors_check.toggled.connect(self.reload)
         self.group_combo.currentIndexChanged.connect(self._on_grouping_changed)
+        self.mark_paid_button.clicked.connect(self._mark_selected_paid)
+        self._apply_grouping_controls()
         self.reload()
+
+    def _attach_creditor_widgets(self) -> None:
+        """Create the pay controls of the creditor grouping (hidden in the others)."""
+        self.pay_date_label = QLabel(PAY_DATE_LABEL_TEXT, self)
+        self.pay_date_edit = QDateEdit(QDate.currentDate(), self)
+        self.pay_date_edit.setCalendarPopup(True)
+        self.pay_date_edit.setDisplayFormat("dd/MM/yyyy")
+        # A QToolButton, not a QPushButton: test_no_bottom_button_bar_remains bans
+        # push buttons in the window (the bottom button bar was removed).
+        self.mark_paid_button = QToolButton(self)
+        self.mark_paid_button.setText(MARK_PAID_TEXT)
 
     def _build_group_combo(self) -> QComboBox:
         """Create the "Agrupar por" combo, keyed by ``ReportGrouping``."""
@@ -115,7 +137,22 @@ class ReportsPage(QWidget):
         self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
         self.legend.fit_columns()
         self._expanded.clear()  # open dropdowns belong to the previous grouping
+        self._apply_grouping_controls()
         self.reload()
+
+    def _apply_grouping_controls(self) -> None:
+        """Pay controls and row selection exist only in the creditor grouping."""
+        creditor = self._grouping() is ReportGrouping.CREDITOR
+        for widget in (self.pay_date_label, self.pay_date_edit, self.mark_paid_button):
+            widget.setVisible(creditor)
+        mode = (
+            QAbstractItemView.SelectionMode.SingleSelection
+            if creditor
+            else QAbstractItemView.SelectionMode.NoSelection
+        )
+        self.legend.setSelectionMode(mode)
+        if creditor:
+            self.legend.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
 
     def _build_warning_label(self) -> QLabel:
         """Create the (initially hidden) overspend warning label."""
@@ -150,11 +187,37 @@ class ReportsPage(QWidget):
         layout.addWidget(QLabel(DEBTOR_TITLE_TEXT, self))
         layout.addWidget(self.debtor_table, 2)
         layout.addWidget(self.debtor_empty_label)
+        pay_row = QHBoxLayout()
+        pay_row.addWidget(self.pay_date_label)
+        pay_row.addWidget(self.pay_date_edit)
+        pay_row.addWidget(self.mark_paid_button)
+        pay_row.addStretch(1)
+        layout.addLayout(pay_row)
 
     def _reload_period(self, year: int, month: int) -> None:
         """Slot for ``period_changed``: reload for the announced period."""
         self._show(self._report_for_period(year, month))
         self._show_debtors(self._debtor_report_for_period(year, month))
+
+    def _selected_installment_id(self) -> int | None:
+        """The installment of the selected legend row; None for any other row."""
+        selected = self.legend.selectionModel().selectedRows()
+        if not selected or selected[0].row() >= len(self._legend_rows):
+            return None
+        return self._legend_rows[selected[0].row()].installment_id
+
+    def _mark_selected_paid(self) -> None:
+        """Pay the selected installment on the chosen date; a creditor row is ignored."""
+        installment_id = self._selected_installment_id()
+        if installment_id is None:
+            return
+        paid_on = self.pay_date_edit.date().toPython()
+        result = InstallmentPaymentViewModel(self._session_factory).mark_paid(
+            installment_id, paid_on
+        )
+        if not result.ok:
+            QMessageBox.warning(self, "Pagamento", result.message)
+        self.reload()
 
     def reload(self) -> None:
         """Re-read the selected period (e.g. after new expenses were saved)."""

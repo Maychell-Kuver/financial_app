@@ -31,6 +31,7 @@ from ui.viewmodels.category_spending import (
     split_tenths_of_percent,
     totals_by_category,
 )
+from ui.viewmodels.creditor_slices import creditor_slices
 from ui.viewmodels.household_budget import (
     VoucherBudget,
     salary_total_cents,
@@ -72,6 +73,8 @@ class ReportGrouping(Enum):
 
     CATEGORY = "category"
     PAYMENT_METHOD = "payment_method"
+    # What the user still owes, one slice per creditor (no salary/Vale blues).
+    CREDITOR = "creditor"
 
 
 @dataclass(frozen=True)
@@ -145,6 +148,8 @@ class MonthReportViewModel:
         grouping: ReportGrouping = ReportGrouping.CATEGORY,
     ) -> MonthReport:
         """Return the slices and overspend warnings for the competence month."""
+        if grouping is ReportGrouping.CREDITOR:
+            return MonthReport(slices=self._to_slices(self._creditor_items(year, month)), warnings=[])
         entries = period_entries(self._session, year, month)
         items = self._spending_items(entries, grouping)
         warnings: list[str] = []
@@ -176,6 +181,13 @@ class MonthReportViewModel:
         if grouping is ReportGrouping.PAYMENT_METHOD:
             return self._payment_method_items(entries)
         return self._category_items(entries)
+
+    def _creditor_items(self, year: int, month: int) -> list[_Item]:
+        """One slice per creditor with something open in the competence month."""
+        return [
+            _Item(s.label, s.amount, s.color_index, groups=s.groups)
+            for s in creditor_slices(self._session, year, month)
+        ]
 
     def _payment_method_items(self, entries: list[SpendEntry]) -> list[_Item]:
         """Payment-method totals (card credit/debit apart), largest first."""

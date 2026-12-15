@@ -42,4 +42,6 @@ class Expense:
     recurrence_id: int | None = field(default=None)
     purchase_date: date | None = field(default=None)
     debtor_id: int | None = field(default=None)
+    # The person the user owes (a ``person_debt`` expense); None otherwise.
+    creditor_id: int | None = field(default=None)
     modality: Literal["credit", "debit"] | None = field(default=None)

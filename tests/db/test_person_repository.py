@@ -23,6 +23,8 @@ EXPECTED_COLUMNS = {
     "name",
     "can_own",
     "can_be_debtor",
+    "can_be_creditor",
+    "payment_info",
     "gross_salary",
     "salary_deductions",
     "is_tither",

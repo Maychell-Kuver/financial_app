@@ -5,10 +5,11 @@ from dataclasses import dataclass
 class Person:
     """A registered person. Monetary values are integer centavos.
 
-    ``can_own`` and ``can_be_debtor`` are independent roles: the household
-    member who owns an expense may also be the debtor of another owner's
-    expense (e.g. a spouse). At least one of them must be true; the database
-    CHECK ``ck_person_has_role`` enforces it.
+    ``can_own``, ``can_be_debtor`` and ``can_be_creditor`` are independent
+    roles: the household member who owns an expense may also be the debtor of
+    another owner's expense (e.g. a spouse), and a creditor is someone the user
+    owes. At least one of them must be true; the database CHECK
+    ``ck_person_has_role`` enforces it.
 
     tithe, offering and net salary are never stored; they are derived by
     core.services.person_pay.
@@ -30,3 +31,8 @@ class Person:
     is_offerer: bool
     offering_percent: int
     active: bool
+    # Creditor role: someone the user owes. Defaulted so every existing
+    # constructor call stays valid. ``payment_info`` is free text on how to pay
+    # ("Pix para CPF: ...", "Depositar na conta X").
+    can_be_creditor: bool = False
+    payment_info: str = ""

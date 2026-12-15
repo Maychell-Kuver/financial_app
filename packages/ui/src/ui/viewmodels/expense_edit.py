@@ -387,6 +387,7 @@ def _updated_expense(target: EditTarget, draft: ExpenseDraft, plan: EditPlan) ->
         payment_method_id=draft.payment_method_id,
         modality=draft.modality,
         debtor_id=draft.debtor_id,
+        creditor_id=draft.creditor_id,
         purchase_date=draft.purchase_date,
         total_amount=plan.total_amount,
         ref_month=month,

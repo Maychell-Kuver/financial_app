@@ -18,7 +18,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from core.domain import Person
 from core.services.person_pay import PersonPay
 from core.services.voucher_pay import VoucherPayInput
-from db.repositories import PersonRepository, RecordNotFoundError
+from db.repositories import (
+    PaymentMethodRepository,
+    PersonRepository,
+    RecordNotFoundError,
+)
 from ui.dto import (
     PersonFieldError,
     PersonFormValues,
@@ -39,13 +43,23 @@ _STATUS_FAILURE_MESSAGE: str = (
     "Não foi possível alterar o status da pessoa. Nada foi alterado."
 )
 
-# (can_own, can_be_debtor) -> label shown in the people list.
-# At least one role is always set (ck_person_has_role), so (False, False) is absent.
-_ROLE_LABELS: dict[tuple[bool, bool], str] = {
-    (True, False): "Membro",
-    (False, True): "Devedor",
-    (True, True): "Membro e Devedor",
-}
+def _role_label(person: Person) -> str:
+    """Roles joined for the people list: "Membro", "Membro e Devedor", "Membro, Devedor e Credor".
+
+    At least one role is always set (ck_person_has_role).
+    """
+    roles = [
+        label
+        for label, held in (
+            ("Membro", person.can_own),
+            ("Devedor", person.can_be_debtor),
+            ("Credor", person.can_be_creditor),
+        )
+        if held
+    ]
+    if len(roles) <= 1:
+        return "".join(roles)
+    return f"{', '.join(roles[:-1])} e {roles[-1]}"
 
 
 class PersonLoadError(Exception):
@@ -87,7 +101,7 @@ def _to_row(person: Person, pay: PersonPay) -> PersonRow:
     return PersonRow(
         id=person.id,
         name=person.name,
-        type_label=_ROLE_LABELS[(person.can_own, person.can_be_debtor)],
+        type_label=_role_label(person),
         status_label="Ativa" if person.active else "Inativa",
         net_salary_text=exact_centavos_to_reais_str(pay.net_salary),
         active=person.active,
@@ -106,7 +120,20 @@ def _to_form_values(person: Person) -> PersonFormValues:
         is_tither=person.is_tither,
         is_offerer=person.is_offerer,
         offering_percent_text=str(person.offering_percent),
+        can_be_creditor=person.can_be_creditor,
+        payment_info=person.payment_info,
     )
+
+
+def _ensure_debt_method_for(session: Session, person: Person) -> None:
+    """Register the 'Dívida com pessoa' payment method once a creditor exists.
+
+    A debt needs a creditor, so the method is created the first time someone
+    gets the creditor role (idempotent). Doing it here keeps the bootstrap and
+    the migration free of data changes.
+    """
+    if person.can_be_creditor:
+        PaymentMethodRepository(session).ensure_person_debt_method()
 
 
 def _validated(
@@ -280,7 +307,9 @@ class PersonManagementViewModel:
     @staticmethod
     def _create_in(session: Session, values: PersonFormValues) -> int:
         person = _validated(session, values, None)
-        return PersonRepository(session).add_person(person)
+        person_id = PersonRepository(session).add_person(person)
+        _ensure_debt_method_for(session, person)
+        return person_id
 
     @staticmethod
     def _update_in(session: Session, person_id: int, values: PersonFormValues) -> int:
@@ -291,6 +320,7 @@ class PersonManagementViewModel:
         person = _validated(session, values, person_id)
         # The form always yields active=True; editing must not flip the status.
         people.update_person(replace(person, active=current.active))
+        _ensure_debt_method_for(session, person)
         return person_id
 
     @staticmethod

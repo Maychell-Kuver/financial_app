@@ -88,7 +88,14 @@ def test_context_menu_offers_apagar_gasto(
     menu = window._build_context_menu()
 
     assert window.table.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
-    assert [action.text() for action in menu.actions()] == ["Apagar gasto"]
+    # The payment actions joined the menu (feature: debt to a person); the
+    # empty text is the separator above "Apagar gasto".
+    assert [action.text() for action in menu.actions()] == [
+        "Marcar como paga",
+        "Desfazer pagamento",
+        "",
+        "Apagar gasto",
+    ]
 
 
 def test_without_a_selected_row_nothing_is_asked(

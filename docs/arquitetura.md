@@ -262,7 +262,9 @@ atual está em `docs/database.md`.
 
 - **Pessoas** (migrações 005 e 009): ganharam salário bruto, descontos, dizimista, ofertante,
   percentual de oferta e `active`. O papel é dado por duas flags independentes, `can_own` e
-  `can_be_debtor`, e a mesma pessoa pode ter as duas (ex.: cônjuge). Dízimo, oferta e salário
+  `can_be_debtor`, e a mesma pessoa pode ter as duas (ex.: cônjuge). A migração 013 acrescentou o
+  papel `can_be_creditor` (alguém a quem se deve) e o texto livre `payment_info`, mais `expense.creditor_id` e
+  a forma de pagamento `person_debt`. Dízimo, oferta e salário
   líquido não são gravados; `core.services.person_pay` calcula na hora, arredondando para cima
   ao centavo.
 - **Vale** (migrações 006 e 008): novo tipo de forma de pagamento `voucher`, subtipo 1:1 como o
