@@ -185,11 +185,48 @@ class InstallmentRow:
 
 
 @dataclass(frozen=True)
+class SubgroupShare:
+    """One item subgroup's total inside a category (percent of the category).
+
+    Example:
+        >>> SubgroupShare("Carne", 2_000, "R$ 20,00", "28,6%").label
+        'Carne'
+    """
+
+    label: str
+    amount_cents: int
+    amount_display: str  # "R$ 20,00"
+    percent_display: str  # of the category total, "28,6%"
+
+
+@dataclass(frozen=True)
+class GroupShare:
+    """One item group's total inside a category, with its subgroups.
+
+    ``subgroups`` is empty for the "Sem itens detalhados" row, which has
+    nothing to open.
+
+    Example:
+        >>> GroupShare("Dieta", 3_000, "R$ 30,00", "42,9%").subgroups
+        ()
+    """
+
+    label: str
+    amount_cents: int
+    amount_display: str
+    percent_display: str  # of the category total
+    subgroups: tuple[SubgroupShare, ...] = ()
+
+
+@dataclass(frozen=True)
 class CategorySlice:
     """One category's share of a month's spending, for the donut chart.
 
     ``color_index`` is the category's position in the full category list (by
     id), so a category keeps its color across months whatever its ranking.
+    ``groups`` is the dropdown of the report by category: the item groups of
+    its detailed purchases; empty when the category has none (or when the
+    report is grouped by payment method).
 
     Example:
         >>> CategorySlice("Mercado", 15_000, "R$ 150,00", "100,0%", 0).category_label
@@ -203,6 +240,7 @@ class CategorySlice:
     color_index: int
     # Explicit '#rrggbb' that wins over color_index (the unused salary/Vale blues).
     color_hex: str | None = None
+    groups: tuple[GroupShare, ...] = ()
 
 
 @dataclass

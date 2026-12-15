@@ -14,6 +14,7 @@ each debtor's total / paid / open for the month (``DebtorReportViewModel``).
 from sqlalchemy.orm import Session, sessionmaker
 
 from ui.dto import CategorySlice
+from ui.legend_tree import LegendKey, LegendRow, flatten_legend
 from ui.viewmodels.debtor_report import DebtorReport, DebtorReportViewModel
 from ui.viewmodels.month_report import (
     MonthReport,
@@ -75,6 +76,10 @@ class ReportsPage(QWidget):
     ) -> None:
         super().__init__(parent)
         self._session_factory = session_factory
+        # Open dropdowns of the legend; kept here so a reload does not close them.
+        self._expanded: set[LegendKey] = set()
+        self._slices: list[CategorySlice] = []
+        self._legend_rows: list[LegendRow] = []
         self.selector = MonthSelector(self)
         self.group_combo = self._build_group_combo()
         self.consider_debtors_check = QCheckBox(DEBTORS_CHECK_TEXT, self)
@@ -86,6 +91,7 @@ class ReportsPage(QWidget):
         self.debtor_empty_label = QLabel(DEBTOR_EMPTY_MESSAGE, self)
         self._build_layout()
         self.selector.period_changed.connect(self._reload_period)
+        self.legend.cellClicked.connect(self._on_legend_clicked)
         self.consider_debtors_check.toggled.connect(self.reload)
         self.group_combo.currentIndexChanged.connect(self._on_grouping_changed)
         self.reload()
@@ -108,6 +114,7 @@ class ReportsPage(QWidget):
         header = next(h for _, grouping, h in _GROUP_OPTIONS if grouping == self._grouping())
         self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
         self.legend.fit_columns()
+        self._expanded.clear()  # open dropdowns belong to the previous grouping
         self.reload()
 
     def _build_warning_label(self) -> QLabel:
@@ -199,11 +206,27 @@ class ReportsPage(QWidget):
         self.warning_label.setVisible(bool(report.warnings))
 
     def _fill_legend(self, slices: list[CategorySlice]) -> None:
-        """Replace the legend rows with one row per slice."""
-        self.legend.setRowCount(len(slices))
-        for row, item in enumerate(slices):
-            label = QTableWidgetItem(_color_icon(color_of_slice(item)), item.category_label)
-            self.legend.setItem(row, 0, label)
-            self.legend.setItem(row, 1, QTableWidgetItem(item.amount_display))
-            self.legend.setItem(row, 2, QTableWidgetItem(item.percent_display))
+        """Replace the legend rows: one per slice plus the open dropdown rows."""
+        self._slices = slices
+        self._legend_rows = flatten_legend(slices, self._expanded)
+        self.legend.setRowCount(len(self._legend_rows))
+        for row, entry in enumerate(self._legend_rows):
+            self.legend.setItem(row, 0, self._label_item(entry))
+            self.legend.setItem(row, 1, QTableWidgetItem(entry.amount_display))
+            self.legend.setItem(row, 2, QTableWidgetItem(entry.percent_display))
         self.legend.fit_columns()
+
+    @staticmethod
+    def _label_item(entry: LegendRow) -> QTableWidgetItem:
+        """The first cell: the color swatch only on a category row."""
+        if entry.slice is None:
+            return QTableWidgetItem(entry.label)
+        return QTableWidgetItem(_color_icon(color_of_slice(entry.slice)), entry.label)
+
+    def _on_legend_clicked(self, row: int, _column: int) -> None:
+        """Slot for ``cellClicked``: open or close the row's dropdown, if any."""
+        key = self._legend_rows[row].key if row < len(self._legend_rows) else None
+        if key is None:
+            return
+        self._expanded.symmetric_difference_update({key})
+        self._fill_legend(self._slices)

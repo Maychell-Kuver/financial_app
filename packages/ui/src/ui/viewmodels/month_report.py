@@ -19,8 +19,9 @@ from enum import Enum
 
 from sqlalchemy.orm import Session
 
-from ui.dto import CategorySlice, PaymentMethodRef
+from ui.dto import CategorySlice, GroupShare, PaymentMethodRef
 from ui.formatting import centavos_to_reais_str
+from ui.viewmodels.category_breakdown import load_breakdown
 from ui.viewmodels.category_spending import (
     SpendEntry,
     category_label,
@@ -88,6 +89,7 @@ class _Item:
     amount: int
     color_index: int
     color_hex: str | None = None
+    groups: tuple[GroupShare, ...] = ()
 
 
 def split_spending(
@@ -189,14 +191,16 @@ class MonthReportViewModel:
         ]
 
     def _category_items(self, entries: list[SpendEntry]) -> list[_Item]:
-        """Category totals, largest first."""
+        """Category totals, largest first, each with its group dropdown rows."""
         totals = totals_by_category(entries)
+        breakdown = load_breakdown(self._session, entries)
         ranked = sorted(totals.items(), key=lambda pair: -pair[1])
         return [
             _Item(
                 category_label(self._category_names, category_id),
                 amount,
                 color_index_for(self._category_names, category_id),
+                groups=breakdown.get(category_id, ()),
             )
             for category_id, amount in ranked
         ]
@@ -232,6 +236,7 @@ class MonthReportViewModel:
                 percent_display=format_tenths_of_percent(share),
                 color_index=item.color_index,
                 color_hex=item.color_hex,
+                groups=item.groups,
             )
             for item, share in zip(items, shares)
         ]

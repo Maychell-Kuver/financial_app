@@ -72,11 +72,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of core/ui for typed product/group/subgroup names in the
 # items window (filter while typing, missing names registered on "Adicionar"),
 # plus a PATCH bump of ui so a typed date needs a four-digit year and expense
-# dates start in 2020 ("15/12/206" was saved as the year 206).
+# dates start in 2020 ("15/12/206" was saved as the year 206),
+# plus a MINOR bump of ui for the category report dropdown (group and subgroup
+# totals of the detailed purchases).
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.16.0",
     "packages/db/pyproject.toml": "0.16.0",
-    "packages/ui/pyproject.toml": "0.42.1",
+    "packages/ui/pyproject.toml": "0.43.0",
     "apps/desktop/pyproject.toml": "0.14.1",
 }
 
