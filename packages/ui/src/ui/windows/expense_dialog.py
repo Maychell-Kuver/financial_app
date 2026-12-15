@@ -44,6 +44,7 @@ from ui.windows._expense_dialog_items import apply_mode, set_items
 from ui.windows._expense_dialog_rateio import debtor_names_of, refresh_participants
 from ui.windows._expense_dialog_edit import (
     build_edit_draft,
+    chosen_status,
     lock_plan_fields,
     prefill_for_edit,
 )
@@ -415,7 +416,8 @@ class ExpenseDialog(QDialog):
         scope = self._scope_for(target, draft)
         if scope is None:
             return
-        result = self._edit_viewmodel.save(self._installment_id, draft, scope)
+        paid = chosen_status(self, target)
+        result = self._edit_viewmodel.save(self._installment_id, draft, scope, paid)
         self._handle_edit_result(result)
 
     def _scope_for(self, target: EditTarget, draft: ExpenseDraft) -> EditScope | None:

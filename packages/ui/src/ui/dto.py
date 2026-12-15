@@ -441,6 +441,25 @@ class PaymentActionResult:
 
 
 @dataclass(frozen=True)
+class BulkPaymentResult:
+    """Outcome of paying or reopening several installments in one transaction.
+
+    ``changed`` installments got the new status; ``skipped`` already had it.
+    ``message`` is pt-BR: the counts on success, the reason on failure (then
+    nothing was written).
+
+    Example:
+        >>> BulkPaymentResult(ok=True, changed=2, skipped=1, message="2 alteradas, 1 ignorada").changed
+        2
+    """
+
+    ok: bool
+    changed: int = 0
+    skipped: int = 0
+    message: str = ""
+
+
+@dataclass(frozen=True)
 class PersonFieldError:
     """A validation failure attached to one person form field.
 

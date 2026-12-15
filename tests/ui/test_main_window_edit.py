@@ -84,7 +84,9 @@ def test_table_is_not_editable_inline_and_selects_whole_rows(
 
     assert window.table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
     assert window.table.selectionBehavior() == QAbstractItemView.SelectionBehavior.SelectRows
-    assert window.table.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
+    # Was SingleSelection; several rows can now be picked to change their status
+    # at once (see test_main_window_bulk_payment.py).
+    assert window.table.selectionMode() == QAbstractItemView.SelectionMode.ExtendedSelection
 
 
 def test_rows_carry_the_expense_and_installment_ids(

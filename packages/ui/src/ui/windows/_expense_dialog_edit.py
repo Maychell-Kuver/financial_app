@@ -56,7 +56,28 @@ def prefill_for_edit(dialog: "ExpenseDialog", target: EditTarget) -> None:
         dialog.modality_combo.setCurrentIndex(dialog.modality_combo.findData(expense.modality))
     _fill_dates(dialog, target)
     _fill_plan_shape(dialog, target)
+    _fill_status(dialog, target)
     prefill_items(dialog, target)
+
+
+def _fill_status(dialog: "ExpenseDialog", target: EditTarget) -> None:
+    """Show the Status row with the clicked installment's current status."""
+    dialog.form_layout.setRowVisible(dialog.status_combo, True)
+    dialog.status_combo.setCurrentIndex(dialog.status_combo.findData(target.paid))
+
+
+def chosen_status(dialog: "ExpenseDialog", target: EditTarget) -> bool | None:
+    """The status to save: True (Pago) / False (Pendente), or None when unchanged.
+
+    Unchanged means "leave the payments alone", so an edit that switches to an
+    auto-paid method still gets its automatic payment.
+
+    Example:
+        >>> chosen_status(dialog, target)  # combo still shows the loaded status
+        None
+    """
+    paid = bool(dialog.status_combo.currentData())
+    return None if paid == target.paid else paid
 
 
 def _fill_dates(dialog: "ExpenseDialog", target: EditTarget) -> None:

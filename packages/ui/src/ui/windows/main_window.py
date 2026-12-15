@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from db.session import create_db_engine, create_session_factory
 
 from ui.appearance import apply_row_stripes
-from ui.dto import InstallmentRow, PaymentActionResult
+from ui.dto import BulkPaymentResult, InstallmentRow
 from ui.expense_filter import apply_filter, filter_options, summarize_totals
 from ui.expense_grouping import GroupKey, flatten, group_key, group_rows, is_summary
 from ui.expense_sort import SortState
@@ -31,12 +31,14 @@ from ui.widgets.bottom_nav_bar import BottomNavBar
 from ui.widgets.expense_filter_bar import ExpenseFilterBar
 from ui.widgets.month_selector import MonthSelector
 from ui.widgets.padded_item_delegate import PaddedItemDelegate
+from ui.widgets.payment_action_bar import PaymentActionBar
 from ui.widgets.sort_header import SortHeaderView
 from ui.windows.cards_dialog import CardsDialog
 from ui.windows.categories_dialog import CategoriesDialog
 from ui.windows.delete_flow import DeleteFlow, DeleteQuestions
 from ui.windows._expense_form_memory import ExpenseFormMemory
 from ui.windows._expense_row_text import row_texts
+from ui.windows._selection_payments import SelectionPayments
 from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
 from ui.windows.items_catalog_dialog import ItemsCatalogDialog
@@ -151,6 +153,7 @@ _CATEGORIES_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de categorias
 _ITEMS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de itens."
 _VOUCHERS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de vales."
 _CARDS_FAILURE_TIMEOUT_MS = 5000
+_PAYMENT_MESSAGE_TIMEOUT_MS = 5000  # "N alteradas, M ignoradas" in the status bar
 _REPORTS_INDEX = 1  # position of ReportsPage in the stack / BottomNavBar tab
 
 _COLUMN_HEADERS = (
@@ -266,7 +269,17 @@ class MainWindow(QMainWindow):
         self.delete_action = QAction("Apagar gasto", self)
         self.mark_paid_action = QAction("Marcar como paga", self)
         self.undo_paid_action = QAction("Desfazer pagamento", self)
+        # Buttons above the table; they share the right-click menu's actions.
+        self.payment_bar = PaymentActionBar(
+            self.mark_paid_action, self.undo_paid_action, self
+        )
         self.table = self._build_table()
+        self._selection_payments = SelectionPayments(
+            self.table,
+            self._payments,
+            (self.mark_paid_action, self.undo_paid_action),
+            self._finish_bulk_payment,
+        )
         # Header clicks sort the table; the window re-renders through the filter.
         self._sorter = TableSorter(self.table, self._refresh_table)
         self.stack = QStackedWidget(self)
@@ -287,8 +300,6 @@ class MainWindow(QMainWindow):
         self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
         self.delete_action.triggered.connect(self._delete_selected_row)
-        self.mark_paid_action.triggered.connect(self._mark_selected_paid)
-        self.undo_paid_action.triggered.connect(self._undo_selected_payment)
         self.table.customContextMenuRequested.connect(self._show_context_menu)
         self.cards_action.triggered.connect(self._open_cards_dialog)
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
@@ -365,8 +376,20 @@ class MainWindow(QMainWindow):
         row = self.table.rowAt(position.y())
         if row < 0:
             return
-        self.table.selectRow(row)
+        self._select_row_for_menu(row)
         self._build_context_menu().exec(self.table.viewport().mapToGlobal(position))
+
+    def _select_row_for_menu(self, row: int) -> None:
+        """Keep a multi-selection when right-clicking inside it; else select the row.
+
+        The menu's pay/undo act on every selected row, so a right click on one of
+        them must not drop the others.
+        """
+        selected = {index.row() for index in self.table.selectionModel().selectedRows()}
+        if row in selected:
+            return
+        self.table.clearSelection()
+        self.table.selectRow(row)
 
     def _selected_installment_id(self) -> int | None:
         """The installment id of the selected row, or None without a selection."""
@@ -375,24 +398,13 @@ class MainWindow(QMainWindow):
         found = item.data(Qt.ItemDataRole.UserRole) if item else None
         return found if isinstance(found, int) else None
 
-    def _mark_selected_paid(self) -> None:
-        """Pay the selected installment in full (today); reload on success."""
-        installment_id = self._selected_installment_id()
-        if installment_id is not None:
-            self._finish_payment_action(self._payments.mark_paid(installment_id))
-
-    def _undo_selected_payment(self) -> None:
-        """Remove the payment of the selected installment; reload on success."""
-        installment_id = self._selected_installment_id()
-        if installment_id is not None:
-            self._finish_payment_action(self._payments.undo_paid(installment_id))
-
-    def _finish_payment_action(self, result: PaymentActionResult) -> None:
-        """Reload after a change; show the reason when the action was refused."""
+    def _finish_bulk_payment(self, result: BulkPaymentResult) -> None:
+        """Reload and show the counts after a batch; show the reason when it failed."""
         if not result.ok:
             QMessageBox.warning(self, "Pagamento", result.message)
             return
         self._reload(self.selector.selected_year(), self.selector.selected_month())
+        self.statusBar().showMessage(result.message, _PAYMENT_MESSAGE_TIMEOUT_MS)
 
     def _delete_selected_row(self) -> None:
         """Run the delete questions for the selected row; reload when it changed."""
@@ -560,7 +572,8 @@ class MainWindow(QMainWindow):
         # A double click opens the edit dialog, so the cell's inline editor is off.
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # Ctrl/Shift pick several rows; the status buttons act on all of them.
+        table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         # Delete key and right-click both reach "Apagar gasto"; the shortcut only
         # fires while the table has focus, so typing elsewhere never deletes.
         self.delete_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
@@ -583,6 +596,7 @@ class MainWindow(QMainWindow):
         page_layout = QVBoxLayout(expenses_page)
         page_layout.addWidget(self.selector)
         page_layout.addWidget(self.filter_bar)
+        page_layout.addWidget(self.payment_bar)
         page_layout.addWidget(self.table)
         self.stack.addWidget(expenses_page)
         self.stack.addWidget(self.reports_page)
@@ -594,9 +608,13 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def _show_tab(self, index: int) -> None:
-        """Switch the page; opening Relatórios re-reads the data first."""
+        """Switch the page; opening a page re-reads its data first."""
         if index == _REPORTS_INDEX:
             self.reports_page.reload()
+        else:
+            # Relatórios can pay installments; without this the table kept the
+            # old "Pendente" status after coming back to Gastos.
+            self._reload(self.selector.selected_year(), self.selector.selected_month())
         self.stack.setCurrentIndex(index)
 
     def _reload(self, year: int, month: int) -> None:
@@ -640,6 +658,7 @@ class MainWindow(QMainWindow):
                     row_index, column_index, QTableWidgetItem(value)
                 )
             self._tag_row(row_index, row)
+        self._selection_payments.set_rows(rows)
 
     def _tag_row(self, row_index: int, row: InstallmentRow) -> None:
         """Store the installment id on the row's first cell for the double click."""

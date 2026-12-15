@@ -11,9 +11,14 @@ and its parent expense. Fields split in two kinds:
 Installments paid by hand (or partially) are protected: their amount and due
 date never change and the result lists them. Automatic payments (cash, Vale,
 debit, Pix) are re-registered so they follow the new amount and method.
+
+The status (Pago / Pendente) chosen in the dialog is applied last and only to
+the clicked installment.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import date
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -41,6 +46,7 @@ from ui.viewmodels.expense_form import ExpenseFormViewModel
 from ui.viewmodels.expense_items_form import check_items_references
 from ui.viewmodels.expense_people_check import check_people
 from ui.viewmodels.expense_protection import protected_installment_ids, reference_of
+from ui.viewmodels.installment_payment import reopen_installment, settle_installment
 
 _SAVE_FAILURE = (
     "Não foi possível salvar a alteração: falha ao gravar no banco de dados."
@@ -58,6 +64,8 @@ class EditTarget:
     group_size: int = 1
     # Items of a detailed purchase (empty for a simple one).
     items: tuple[ExpenseItem, ...] = ()
+    # True when the clicked installment is fully paid (the dialog's Status field).
+    paid: bool = False
 
     @property
     def is_plan(self) -> bool:
@@ -116,8 +124,14 @@ def _is_credit(draft: ExpenseDraft) -> bool:
 class ExpenseEditViewModel:
     """Load, classify and save the edit of one installment (see module docstring)."""
 
-    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        today: Callable[[], date] = date.today,
+    ) -> None:
+        """``today`` dates the payment of a status set to Pago (injected in tests)."""
         self._session_factory = session_factory
+        self._today = today
 
     def load(self, installment_id: int) -> EditTarget:
         """Return the clicked installment with its expense.
@@ -149,16 +163,26 @@ class ExpenseEditViewModel:
         installment_id: int,
         draft: ExpenseDraft,
         scope: EditScope = "only_this",
+        paid: bool | None = None,
     ) -> EditResult:
         """Validate and apply the edit in one transaction.
 
         ``scope`` only matters for an installment plan; a unique payment always
-        edits its only installment. Returns ``EditResult(ok=False, errors=...)``
-        without writing anything when the draft is invalid.
+        edits its only installment. ``paid`` sets the clicked installment's
+        status (True = Pago today, False = Pendente) whatever the scope; None
+        keeps it. Returns ``EditResult(ok=False, errors=...)`` without writing
+        anything when the draft is invalid.
+
+        Example:
+            >>> vm.save(12, draft, paid=True).ok
+            True
         """
         try:
             with unit_of_work(self._session_factory) as session:
-                return _apply_edit(session, installment_id, draft, scope)
+                result = _apply_edit(session, installment_id, draft, scope)
+                if result.ok:
+                    _apply_status(session, installment_id, paid, self._today())
+                return result
         except SQLAlchemyError:
             return EditResult(ok=False, errors=[_SAVE_FAILURE])
 
@@ -172,7 +196,27 @@ def _load_target(session: Session, installment_id: int) -> EditTarget:
     if expense is None:
         raise RecordNotFoundError("expense", installment.expense_id)
     items = tuple(ExpenseItemRepository(session).list_by_expense(expense.id or 0))
-    return EditTarget(expense, installment, _group_size(session, expense), items)
+    paid = PaymentRepository(session).total_paid_for_installment(installment_id)
+    return EditTarget(
+        expense, installment, _group_size(session, expense), items,
+        paid=paid >= installment.amount,
+    )
+
+
+def _apply_status(
+    session: Session, installment_id: int, paid: bool | None, paid_on: date
+) -> None:
+    """Give the clicked installment the status chosen in the dialog.
+
+    Runs after the edit, so the automatic-payment resync cannot undo it; only
+    the clicked installment changes, even with the "this and following" scope.
+    """
+    if paid is None:
+        return
+    if paid:
+        settle_installment(session, installment_id, paid_on)
+        return
+    reopen_installment(session, installment_id)
 
 
 def _group_size(session: Session, expense: Expense) -> int:

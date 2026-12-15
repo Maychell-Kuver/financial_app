@@ -81,11 +81,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for the payment-method report dropdown (categories),
 # plus a MINOR bump of core/db/ui for debts to a person (creditor role, payment
 # info, the "Em aberto" report and marking installments as paid),
-# plus a MINOR bump of ui for the report type tab bar replacing the "Agrupar por" combo.
+# plus a MINOR bump of ui for the report type tab bar replacing the "Agrupar por" combo,
+# plus a PATCH bump of ui so the expenses table re-reads when returning to Gastos
+# (a payment made in Relatórios stayed "Pendente"),
+# plus a MINOR bump of ui for changing the status of several selected expenses
+# (buttons above the table, rateio summary pays every part) and in the edit dialog.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.17.0",
     "packages/db/pyproject.toml": "0.17.0",
-    "packages/ui/pyproject.toml": "0.48.0",
+    "packages/ui/pyproject.toml": "0.49.0",
     "apps/desktop/pyproject.toml": "0.14.1",
 }
 

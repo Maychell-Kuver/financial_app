@@ -65,6 +65,10 @@ _VALUE_TYPES: tuple[tuple[str, str], ...] = (
     ("Valor total", "total"),
 )
 
+# 'Status' entries of the edit mode, keyed by "is paid". "Vencido" is not a choice:
+# it is derived from the due date of an open installment.
+_STATUS_CHOICES: tuple[tuple[str, bool], ...] = (("Pendente", False), ("Pago", True))
+
 
 @dataclass(frozen=True)
 class DialogReferences:
@@ -192,6 +196,9 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     dialog.debtor_label = QLabel("Devedor", dialog)
     dialog.creditor_label = QLabel("Credor", dialog)
     attach_rateio_widgets(dialog)
+    dialog.status_combo = QComboBox(dialog)
+    for label, paid in _STATUS_CHOICES:
+        dialog.status_combo.addItem(label, paid)
     dialog.preview_label = QLabel("", dialog)
     dialog.error_label = QLabel("", dialog)
     dialog.button_box = QDialogButtonBox(
@@ -221,6 +228,8 @@ def _lay_out_form(dialog: "ExpenseDialog") -> None:
     form.addRow(dialog.creditor_label, dialog.creditor_combo)
     form.addRow("Data de compra", dialog.purchase_date_edit)
     form.addRow("Data de vencimento", dialog.due_date_edit)
+    form.addRow("Status", dialog.status_combo)
+    form.setRowVisible(dialog.status_combo, False)  # shown by the edit mode only
     add_rateio_rows(form, dialog)
 
     layout = QVBoxLayout(dialog)
