@@ -38,7 +38,7 @@ from core.services.units import FAMILIES, UNITS_BY_FAMILY
 from db.repositories import ItemGroupRecord, ItemSubgroupRecord, ProductRecord
 from ui.appearance import apply_row_stripes
 from ui.formatting import centavos_to_reais_str
-from ui.viewmodels.expense_items import build_item, describe_item
+from ui.viewmodels.expense_items import build_item, describe_item, item_form_texts
 from ui.viewmodels.item_catalog import CatalogLoadError, ItemCatalogViewModel
 from ui.viewmodels.item_refs import ItemRefs
 from ui.windows._card_style import apply_minimum_font
@@ -48,6 +48,8 @@ _HEADERS: list[str] = ["Produto", "Quantidade", "Valor", "Grupo", "Subgrupo"]
 _MIN_SIZE: tuple[int, int] = (900, 520)
 _NEED_ONE_ITEM = "Adicione ao menos um item à nota."
 _NEED_NAMES = "Informe o produto, o grupo e o subgrupo do item."
+_ADD_TEXT = "Adicionar"
+_SAVE_TEXT = "Salvar alteração"
 # A new product takes its family from the unit, so every unit is offered.
 _ALL_UNITS: tuple[str, ...] = tuple(u for f in FAMILIES for u in UNITS_BY_FAMILY[f])
 # Placeholder ids: the item is validated before its names are resolved, so an
@@ -66,7 +68,10 @@ def _active_named[R: (ProductRecord, ItemGroupRecord)](records: list[R], text: s
 
 
 class ItemsEditorDialog(QDialog):
-    """Add and remove the items of a note; ``items()`` returns them once accepted.
+    """Add, edit and remove the items of a note; ``items()`` returns them once accepted.
+
+    "Editar" (or a double click on a row) loads the item into the form; "Salvar
+    alteração" replaces it in the same position.
 
     Example:
         >>> dialog = ItemsEditorDialog(session_factory, [])
@@ -84,6 +89,8 @@ class ItemsEditorDialog(QDialog):
         self._items: list[ExpenseItem] = list(items or [])
         self._catalog = ItemCatalogViewModel(session_factory)
         self._listed_group_id: int | None = _NOT_LISTED
+        # Position of the item being edited; None while adding.
+        self._editing_row: int | None = None
         self._load_catalog()
         self.setWindowTitle("Itens da compra")
         self._build_widgets()
@@ -128,8 +135,11 @@ class ItemsEditorDialog(QDialog):
         self.quantity_edit = QLineEdit()
         self.unit_combo = QComboBox()
         self.amount_edit = QLineEdit()
-        self.add_button = QPushButton("Adicionar")
+        self.add_button = QPushButton(_ADD_TEXT)
         self.remove_button = QPushButton("Remover")
+        self.edit_button = QPushButton("Editar")
+        self.cancel_edit_button = QPushButton("Cancelar edição")
+        self.cancel_edit_button.setVisible(False)  # only while an item is being edited
 
     def _build_table_widgets(self) -> None:
         self.table = QTableWidget(0, len(_HEADERS))
@@ -176,6 +186,8 @@ class ItemsEditorDialog(QDialog):
         buttons = QHBoxLayout()
         buttons.addWidget(self.add_button)
         buttons.addWidget(self.remove_button)
+        buttons.addWidget(self.edit_button)
+        buttons.addWidget(self.cancel_edit_button)
         buttons.addStretch()
         layout = QVBoxLayout(self)
         layout.addLayout(entry)
@@ -191,6 +203,9 @@ class ItemsEditorDialog(QDialog):
         self.group_combo.editTextChanged.connect(self._refresh_subgroups)
         self.add_button.clicked.connect(self._on_add)
         self.remove_button.clicked.connect(self._on_remove)
+        self.edit_button.clicked.connect(self._on_edit_clicked)
+        self.cancel_edit_button.clicked.connect(self._end_edit)
+        self.table.cellDoubleClicked.connect(self._on_row_double_clicked)
         self.button_box.accepted.connect(self.on_accept)
         self.button_box.rejected.connect(self.reject)
 
@@ -267,7 +282,7 @@ class ItemsEditorDialog(QDialog):
         if result.refs is None:
             self.error_label.setText(result.message or "")
             return
-        self._append(item, result.refs)
+        self._store_item(item, result.refs)
 
     def _build_typed_item(self) -> ExpenseItem | None:
         """The item from the typed quantity and amount; None (error shown) if invalid."""
@@ -284,20 +299,73 @@ class ItemsEditorDialog(QDialog):
             self.error_label.setText(str(error))
             return None
 
-    def _append(self, item: ExpenseItem, refs: ItemRefs) -> None:
-        self._items.append(
-            replace(
-                item,
-                product_id=refs.product_id,
-                group_id=refs.group_id,
-                subgroup_id=refs.subgroup_id,
-            )
+    def _store_item(self, item: ExpenseItem, refs: ItemRefs) -> None:
+        """Append the item, or replace the one being edited, then refresh the window."""
+        resolved = replace(
+            item,
+            product_id=refs.product_id,
+            group_id=refs.group_id,
+            subgroup_id=refs.subgroup_id,
         )
+        if self._editing_row is None:
+            self._items.append(resolved)
+        else:
+            # Keep the stored ids: the edit must update the same row, not create one.
+            original = self._items[self._editing_row]
+            self._items[self._editing_row] = replace(
+                resolved, id=original.id, expense_id=original.expense_id
+            )
         self._reload_catalog(refs)
         self.error_label.setText("")
+        self._end_edit()
+        self._refresh_table()
+
+    # --- editing an item ---------------------------------------------------
+
+    def _on_edit_clicked(self) -> None:
+        """Edit the selected row; nothing happens without a selection."""
+        rows = self.table.selectionModel().selectedRows()
+        if rows:
+            self._start_edit(rows[0].row())
+
+    def _on_row_double_clicked(self, row: int, _column: int) -> None:
+        """A double click on a row edits it, like the "Editar" button."""
+        self._start_edit(row)
+
+    def _start_edit(self, row: int) -> None:
+        """Load the item of ``row`` into the form; "Adicionar" becomes "Salvar alteração"."""
+        if not 0 <= row < len(self._items):
+            return
+        item = self._items[row]
+        names = self._labels_of(item, self._names())
+        self._load_name(self.product_combo, item.product_id, names[0])
+        # The product's defaults were just applied: restore what this item has.
+        self.unit_combo.setCurrentIndex(self.unit_combo.findText(item.unit_input))
+        self._load_name(self.group_combo, item.group_id, names[1])
+        self._load_name(self.subgroup_combo, item.subgroup_id, names[2])
+        quantity_text, amount_text = item_form_texts(item)
+        self.quantity_edit.setText(quantity_text)
+        self.amount_edit.setText(amount_text)
+        self._editing_row = row
+        self.add_button.setText(_SAVE_TEXT)
+        self.cancel_edit_button.setVisible(True)
+        self.error_label.setText("")
+
+    @staticmethod
+    def _load_name(combo: QComboBox, record_id: int, name: str) -> None:
+        """Show ``name`` in the combo; an inactive record (not listed) is typed in."""
+        if combo.findData(record_id) >= 0:
+            ItemsEditorDialog._choose(combo, record_id)
+        else:
+            combo.setEditText(name)
+
+    def _end_edit(self) -> None:
+        """Leave the edit mode: plain "Adicionar" and an empty quantity and amount."""
+        self._editing_row = None
+        self.add_button.setText(_ADD_TEXT)
+        self.cancel_edit_button.setVisible(False)
         self.quantity_edit.clear()
         self.amount_edit.clear()
-        self._refresh_table()
 
     def _reload_catalog(self, refs: ItemRefs) -> None:
         """Re-read the catalog (names may be new) and show the item just added."""
@@ -315,6 +383,8 @@ class ItemsEditorDialog(QDialog):
         if not rows:
             return
         del self._items[rows[0].row()]
+        if self._editing_row is not None:
+            self._end_edit()  # the rows moved: the edited position is no longer valid
         self._refresh_table()
 
     # --- table and total ---------------------------------------------------

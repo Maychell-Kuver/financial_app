@@ -76,11 +76,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for the category report dropdown (group and subgroup
 # totals of the detailed purchases),
 # plus a MINOR bump of ui for the per-debtor expenses dropdown in the Relatórios
-# debtor table.
+# debtor table,
+# plus a MINOR bump of ui for editing an item in the items window.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.16.0",
     "packages/db/pyproject.toml": "0.16.0",
-    "packages/ui/pyproject.toml": "0.44.0",
+    "packages/ui/pyproject.toml": "0.45.0",
     "apps/desktop/pyproject.toml": "0.14.1",
 }
 
