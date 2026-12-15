@@ -56,6 +56,23 @@ class DuplicateCategoryNameError(ValueError):
         self.name: str = name
 
 
+class DuplicateItemNameError(ValueError):
+    """A group, subgroup or product with this name already exists.
+
+    ``kind`` is 'group', 'subgroup' or 'product'; names compare ignoring case
+    and surrounding spaces (a subgroup name only clashes inside its own group).
+
+    Example:
+        >>> DuplicateItemNameError("group", "Dieta")
+        DuplicateItemNameError("group name 'Dieta' already exists")
+    """
+
+    def __init__(self, kind: str, name: str) -> None:
+        super().__init__(f"{kind} name {name!r} already exists")
+        self.kind: str = kind
+        self.name: str = name
+
+
 class BuiltinCategoryError(PermissionError):
     """The built-in category cannot be renamed or deactivated.
 

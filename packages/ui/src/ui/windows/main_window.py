@@ -1,7 +1,7 @@
 """MainWindow — the master-detail shell listing a period's installments.
 
 The window has a menu bar (``Gastos`` > "Lançar gasto"; ``Cadastros`` > "Cartões",
-"Vales", "Pessoas", "Categorias"), a ``MonthSelector`` on top and a ``QTableWidget`` of the period's
+"Vales", "Pessoas", "Categorias", "Itens"), a ``MonthSelector`` on top and a ``QTableWidget`` of the period's
 installments below. It takes an injected ``session_factory`` (defaulting to the real one from
 ``db.session``) so tests can bind it to a migrated engine. The window is a thin
 view: it reads rows from ``InstallmentListViewModel`` and reloads whenever the
@@ -38,6 +38,7 @@ from ui.windows._expense_form_memory import ExpenseFormMemory
 from ui.windows._expense_row_text import row_texts
 from ui.windows.delete_prompts import DeletePrompts
 from ui.windows.expense_dialog import ExpenseDialog
+from ui.windows.items_catalog_dialog import ItemsCatalogDialog
 from ui.windows._table_sorter import TableSorter
 from ui.windows.people_dialog import PeopleDialog
 from ui.windows.reports_page import ReportsPage
@@ -110,6 +111,16 @@ class _CategoriesDialogFactory(Protocol):
     def __call__(self) -> _Dialog: ...
 
 
+class _ItemsDialogFactory(Protocol):
+    """A zero-argument factory building the items catalog dialog on demand.
+
+    The real factory returns an ``ItemsCatalogDialog`` parented to the window;
+    tests inject a factory returning a stub so no real modal opens.
+    """
+
+    def __call__(self) -> _Dialog: ...
+
+
 class _VouchersDialogFactory(Protocol):
     """A zero-argument factory building the Vales dialog on demand.
 
@@ -135,6 +146,7 @@ logger = logging.getLogger(__name__)
 _CARDS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de cartões."
 _PEOPLE_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de pessoas."
 _CATEGORIES_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de categorias."
+_ITEMS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de itens."
 _VOUCHERS_FAILURE_MESSAGE = "Não foi possível abrir o cadastro de vales."
 _CARDS_FAILURE_TIMEOUT_MS = 5000
 _REPORTS_INDEX = 1  # position of ReportsPage in the stack / BottomNavBar tab
@@ -196,6 +208,7 @@ class MainWindow(QMainWindow):
         categories_dialog_factory: _CategoriesDialogFactory | None = None,
         edit_dialog_factory: _EditDialogFactory | None = None,
         delete_prompts: DeleteQuestions | None = None,
+        items_dialog_factory: _ItemsDialogFactory | None = None,
     ) -> None:
         """Assemble the layout, wire the selector, and load the current period.
 
@@ -210,6 +223,8 @@ class MainWindow(QMainWindow):
         on a table row (an ``ExpenseDialog`` in edit mode by default).
         ``delete_prompts`` answers the "Apagar gasto" questions (real message
         boxes by default); tests inject a fake so no modal opens.
+        ``items_dialog_factory`` builds the "Itens" catalog dialog
+        (``ItemsCatalogDialog`` by default).
         """
         super().__init__()
         self._session_factory = session_factory or _default_session_factory()
@@ -227,6 +242,9 @@ class MainWindow(QMainWindow):
         )
         self._categories_dialog_factory = (
             categories_dialog_factory or self._default_categories_dialog_factory
+        )
+        self._items_dialog_factory = (
+            items_dialog_factory or self._default_items_dialog_factory
         )
         self._edit_dialog_factory = (
             edit_dialog_factory or self._default_edit_dialog_factory
@@ -254,6 +272,7 @@ class MainWindow(QMainWindow):
         self.vouchers_action = QAction("Vales", self)
         self.people_action = QAction("Pessoas", self)
         self.categories_action = QAction("Categorias", self)
+        self.items_action = QAction("Itens", self)
         self._build_layout()
         self._build_menu_bar()
         self.selector.period_changed.connect(self._reload)
@@ -268,6 +287,7 @@ class MainWindow(QMainWindow):
         self.vouchers_action.triggered.connect(self._open_vouchers_dialog)
         self.people_action.triggered.connect(self._open_people_dialog)
         self.categories_action.triggered.connect(self._open_categories_dialog)
+        self.items_action.triggered.connect(self._open_items_dialog)
         self._reload(self.selector.selected_year(), self.selector.selected_month())
 
     @property
@@ -471,6 +491,23 @@ class MainWindow(QMainWindow):
             _CATEGORIES_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS
         )
 
+    def _default_items_dialog_factory(self) -> _Dialog:
+        """Build the real items catalog dialog parented to this window."""
+        return ItemsCatalogDialog(self._session_factory, parent=self)
+
+    def _open_items_dialog(self) -> None:
+        """Open the items catalog; a failure is reported without crashing.
+
+        Groups, subgroups and products are not shown in the expenses table, so
+        nothing needs reloading when the dialog closes.
+        """
+        try:
+            self._items_dialog_factory().exec()
+        except Exception as exc:
+            payload = {"event": "items_dialog_failed", "error": type(exc).__name__}
+            logger.error(json.dumps(payload))
+            self.statusBar().showMessage(_ITEMS_FAILURE_MESSAGE, _CARDS_FAILURE_TIMEOUT_MS)
+
     def _build_menu_bar(self) -> None:
         """Fill the menu bar: ``Gastos`` > launch; ``Cadastros`` > cards, people.
 
@@ -484,6 +521,7 @@ class MainWindow(QMainWindow):
         registers.addAction(self.vouchers_action)
         registers.addAction(self.people_action)
         registers.addAction(self.categories_action)
+        registers.addAction(self.items_action)
 
     def _build_table(self) -> QTableWidget:
         """Create the installments table with its pt-BR column headers."""

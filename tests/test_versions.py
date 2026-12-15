@@ -66,16 +66,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump of ui so the filter bar no longer stops the window from maximizing,
 # plus a PATCH bump of ui moving the filtered total to the right of the combo row,
 # plus a PATCH bump of ui for the one-line result summary (count and total) on the left of the second row,
-# plus a MINOR bump of ui for the Relatórios tables with columns fitted to their text.
+# plus a MINOR bump of ui for the Relatórios tables with columns fitted to their text,
+# plus a MINOR bump of core/db/ui (PATCH desktop) for the expense items
+# (Simples/Detalhado mode, item catalog with groups, subgroups and products),
+# plus a MINOR bump of core/ui for typed product/group/subgroup names in the
+# items window (filter while typing, missing names registered on "Adicionar"),
+# plus a PATCH bump of ui so a typed date needs a four-digit year and expense
+# dates start in 2020 ("15/12/206" was saved as the year 206).
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
-    "packages/core/pyproject.toml": "0.14.0",
-    "packages/db/pyproject.toml": "0.15.0",
-    "packages/ui/pyproject.toml": "0.40.1",
-    "apps/desktop/pyproject.toml": "0.14.0",
+    "packages/core/pyproject.toml": "0.16.0",
+    "packages/db/pyproject.toml": "0.16.0",
+    "packages/ui/pyproject.toml": "0.42.1",
+    "apps/desktop/pyproject.toml": "0.14.1",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.14.0"
+DESKTOP_EXPECTED_VERSION = "0.14.1"
 
 
 def _read_pyproject_version(relative_path: str) -> str:

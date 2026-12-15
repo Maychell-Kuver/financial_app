@@ -70,8 +70,11 @@ def test_cadastros_menu_places_vouchers_between_cards_and_people(
 
     actions = _cadastros_actions(window)
 
-    # "Categorias" is appended after "Pessoas" (category registration feature).
-    assert [a.text() for a in actions] == ["Cartões", "Vales", "Pessoas", "Categorias"]
+    # "Categorias" is appended after "Pessoas" (category registration feature),
+    # and "Itens" after it (expense-items feature).
+    assert [a.text() for a in actions] == [
+        "Cartões", "Vales", "Pessoas", "Categorias", "Itens",
+    ]
     assert actions[1] is window.vouchers_action
 
 

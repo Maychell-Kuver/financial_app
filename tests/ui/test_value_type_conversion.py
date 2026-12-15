@@ -65,6 +65,9 @@ class FakeDialog:
     recurrence_months_spin: FakeSpin = field(default_factory=lambda: FakeSpin(12))
     # Rateio checkbox (setup only): default is "no rateio".
     split_check: FakeCheck = field(default_factory=FakeCheck)
+    # Simples/Detalhado selector and items (setup only): default is simple mode.
+    mode_combo: FakeCombo = field(default_factory=lambda: FakeCombo("simple"))
+    items: list = field(default_factory=list)
 
 
 REFS = DialogReferences(

@@ -34,6 +34,7 @@ expense 1──── * installment 1──── * payment
 - **installment** pertence a um `expense`; **payment** pertence a um `installment` (pagamentos parciais = múltiplas linhas).
 - **voucher_card** (Vale) é outro subtipo 1:1 de `payment_method`, com dono em `person`. Sua recarga fica em **voucher_recharge_term**: uma linha por mudança de valor/dia, válida a partir de um ano/mês.
 - `group_id` em `expense` agrupa gastos irmãos gerados por uma divisão entre N pessoas.
+- **expense_item** (migração 012) são os itens de um gasto detalhado: pertencem a um `expense` e apontam para um `product` e para o par `item_group` > `item_subgroup`. Essa classificação é separada de `category`: o gasto pode ser "Mercado" e seus itens "Dieta" ou "Besteira". Um gasto simples não tem linhas em `expense_item`.
 
 ## 3. DDL completo
 
@@ -173,8 +174,56 @@ CREATE TABLE payment (
 );
 
 -- ============================================================
+-- Catálogo de itens (migração 012): grupo > subgrupo, e produtos.
+-- Classificação dos ITENS de um gasto detalhado; independe de category.
+-- Nada é apagado: active = 0 só esconde da próxima nota.
+-- ============================================================
+CREATE TABLE item_group (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    name   TEXT    NOT NULL UNIQUE,
+    active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE item_subgroup (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL REFERENCES item_group(id),
+    name     TEXT    NOT NULL,
+    active   INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT uq_item_subgroup_group_name UNIQUE (group_id, name)
+);
+
+CREATE TABLE product (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    unit_family TEXT    NOT NULL,   -- 'mass' (KG/G) | 'volume' (L/ML) | 'count' (UN)
+    group_id    INTEGER NOT NULL REFERENCES item_group(id),
+    subgroup_id INTEGER NOT NULL REFERENCES item_subgroup(id),
+    active      INTEGER NOT NULL DEFAULT 1,
+    CONSTRAINT ck_product_unit_family CHECK (unit_family IN ('mass', 'volume', 'count'))
+);
+
+-- ============================================================
+-- Table: expense_item (item de um gasto detalhado)
+-- A soma de amount dos itens é o total do gasto.
+-- ============================================================
+CREATE TABLE expense_item (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    expense_id    INTEGER NOT NULL REFERENCES expense(id),
+    product_id    INTEGER NOT NULL REFERENCES product(id),
+    quantity_base INTEGER NOT NULL,   -- na menor unidade: g, ml ou un
+    unit_input    TEXT    NOT NULL,   -- unidade digitada: KG, G, L, ML, UN
+    amount        INTEGER NOT NULL,   -- centavos pagos pela linha inteira
+    group_id      INTEGER NOT NULL REFERENCES item_group(id),
+    subgroup_id   INTEGER NOT NULL REFERENCES item_subgroup(id),
+    CONSTRAINT ck_expense_item_quantity CHECK (quantity_base >= 0),
+    CONSTRAINT ck_expense_item_amount   CHECK (amount >= 0)
+);
+
+-- ============================================================
 -- Indexes
 -- ============================================================
+CREATE INDEX idx_expense_item_expense  ON expense_item (expense_id);
+CREATE INDEX idx_expense_item_product  ON expense_item (product_id);
 CREATE INDEX idx_expense_period        ON expense     (ref_year, ref_month);
 CREATE INDEX idx_expense_person        ON expense     (person_id);
 CREATE INDEX idx_expense_debtor        ON expense     (debtor_id);
@@ -295,6 +344,24 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
 | `installment_id` | INTEGER | FK → installment | Parcela à qual o pagamento se aplica |
 | `date` | TEXT | NOT NULL, ISO | Data do pagamento |
 | `amount` | INTEGER | NOT NULL | Valor pago em centavos |
+
+### 4.8 Itens de um gasto detalhado (migração 012)
+
+`item_group` e `item_subgroup` classificam os itens (ex.: Dieta > Carne). Nomes de grupo e de produto são únicos ignorando maiúsculas/minúsculas e espaços nas pontas; o nome de um subgrupo é único dentro do seu grupo. A migração insere Dieta (Carne, Carboidrato, Verdura, Fruta), Besteira (Chocolate, Salgadinho, Refrigerante) e Limpeza (Geral).
+
+`product` guarda a família de unidade (`unit_family`) e o grupo e subgrupo padrão. O repositório exige que o subgrupo pertença ao grupo.
+
+| `expense_item` | Tipo | Regras | Descrição |
+|---|---|---|---|
+| `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
+| `expense_id` | INTEGER | FK → expense | Gasto a que o item pertence |
+| `product_id` | INTEGER | FK → product | Produto comprado |
+| `quantity_base` | INTEGER | CHECK ≥ 0 | Quantidade na menor unidade: 0,5 KG e 500 g valem 500 |
+| `unit_input` | TEXT | NOT NULL | Unidade digitada, para exibir a quantidade como foi informada |
+| `amount` | INTEGER | CHECK ≥ 0 | Centavos pagos pela linha inteira (não é preço por kg) |
+| `group_id` / `subgroup_id` | INTEGER | FK | Classificação do item |
+
+`quantity_base` e `amount` aceitam 0 porque, num rateio, uma parte pode receber a fração de um item sem quantidade (1 UN dividida entre 2 pessoas). O formulário exige valores acima de zero no que o usuário digita. Apagar um gasto apaga seus itens (`ExpenseRepository.delete`).
 
 ## 5. Regras de negócio
 

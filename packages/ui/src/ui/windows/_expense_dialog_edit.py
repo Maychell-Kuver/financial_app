@@ -15,6 +15,7 @@ from ui.windows._expense_dialog_build import (
     _requires_debtor,
     draft_from_dialog,
 )
+from ui.windows._expense_dialog_items import prefill_items
 
 from PySide6.QtWidgets import QComboBox
 
@@ -53,6 +54,7 @@ def prefill_for_edit(dialog: "ExpenseDialog", target: EditTarget) -> None:
         dialog.modality_combo.setCurrentIndex(dialog.modality_combo.findData(expense.modality))
     _fill_dates(dialog, target)
     _fill_plan_shape(dialog, target)
+    prefill_items(dialog, target)
 
 
 def _fill_dates(dialog: "ExpenseDialog", target: EditTarget) -> None:

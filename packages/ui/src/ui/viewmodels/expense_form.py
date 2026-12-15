@@ -39,6 +39,14 @@ from ui.dto import (
 )
 from ui.formatting import centavos_to_reais_str, date_to_br
 from ui.unit_of_work import unit_of_work
+from ui.viewmodels.expense_items_form import (
+    check_items_present,
+    check_items_references,
+    check_items_total,
+    check_items_values,
+    items_per_part,
+    persist_items,
+)
 from ui.viewmodels.expense_people_check import check_people
 from ui.viewmodels.expense_rateio import check_minimum_participants
 from ui.viewmodels.expense_recurrence import (
@@ -438,10 +446,13 @@ def _check_split(draft: ExpenseDraft) -> str | None:
 
 
 # The order here is the order errors appear to the user: identity, money,
-# plan, recurrence, period, date, split.
+# items, plan, recurrence, period, date, split.
 _VALIDATION_RULES = (
     _check_name,
     _check_total_amount,
+    check_items_present,
+    check_items_values,
+    check_items_total,
     _check_installments,
     _check_current_installment,
     check_recurrence,
@@ -649,11 +660,17 @@ class ExpenseFormViewModel:
         return self._persist(draft)
 
     def _people_errors(self, draft: ExpenseDraft) -> list[str]:
-        """Check owner/debtor against fresh DB state (Req 7.5, 7.7); no write."""
+        """Check owner/debtor (Req 7.5, 7.7) and the items against fresh DB state.
+
+        Reads only, no write: the owner/debtor rules and the catalog rules of a
+        detailed purchase (``check_items_references``) share one short session.
+        """
         assert self._session_factory is not None  # guarded by save()
         try:
             with unit_of_work(self._session_factory) as session:
-                return check_people(session, draft)
+                return check_people(session, draft) + check_items_references(
+                    session, draft
+                )
         except SQLAlchemyError as error:
             return [_persistence_error_message(error)]
 
@@ -685,6 +702,7 @@ class ExpenseFormViewModel:
             saved = ExpenseRepository(session).add(_draft_to_expense(draft))
             expense_id = saved.id
             _persist_installments(session, expense_id, preview, draft)
+            persist_items(session, expense_id, draft)
         return SaveResult(ok=True, expense_id=expense_id)
 
     def _save_recurring(self, draft: ExpenseDraft) -> SaveResult:
@@ -729,6 +747,7 @@ class ExpenseFormViewModel:
         expense = replace(_draft_to_expense(month_draft), recurrence_id=recurrence_id)
         saved = ExpenseRepository(session).add(expense)
         _persist_installments(session, saved.id, preview, month_draft, allow_auto_payment)
+        persist_items(session, saved.id, month_draft)
         return saved.id
 
     def build_recurrence_summary(
@@ -780,6 +799,8 @@ class ExpenseFormViewModel:
         recurring months, which stay pending even on an immediate method.
         """
         first_id = 0
+        # Each part gets its own share of the items (value and quantity).
+        shares = items_per_part(draft, [part.total_amount for part in parts])
         for index, part in enumerate(parts):
             saved = ExpenseRepository(session).add(part)
             part_draft = _draft_for_part(draft, part)
@@ -787,6 +808,7 @@ class ExpenseFormViewModel:
             _persist_installments(
                 session, saved.id, part_preview, part_draft, allow_auto_payment
             )
+            persist_items(session, saved.id, replace(draft, items=shares[index]))
             if index == 0:
                 first_id = saved.id
         return first_id

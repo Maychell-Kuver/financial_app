@@ -65,12 +65,15 @@ def test_cadastros_menu_has_cards_then_vouchers_then_people(
 def test_cadastros_menu_ends_with_categories(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
-    # Category registration feature: "Categorias" is appended after "Pessoas".
+    # Category registration feature: "Categorias" is appended after "Pessoas";
+    # the expense-items feature then appends "Itens" after "Categorias".
     window = MainWindow(session_factory=session_factory)
 
     cadastros = _top_menus(window)["Cadastros"]
 
-    assert _action_texts(cadastros) == ["Cartões", "Vales", "Pessoas", "Categorias"]
+    assert _action_texts(cadastros) == [
+        "Cartões", "Vales", "Pessoas", "Categorias", "Itens",
+    ]
     assert cadastros.actions()[3] is window.categories_action
 
 

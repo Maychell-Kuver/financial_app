@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from core.domain import Expense
 
 from db.models import Expense as ExpenseModel
+from db.models import ExpenseItem as ExpenseItemModel
 from db.repositories._mappers import expense_to_model, model_to_expense
 from db.repositories.errors import RecordNotFoundError
 
@@ -121,12 +122,18 @@ class ExpenseRepository:
         """Delete one expense row; its installments and payments go first.
 
         The schema has no cascade, so the caller removes payments and
-        installments before this (a FK error flags a wrong order).
+        installments before this (a FK error flags a wrong order). The expense's
+        items are removed here, since nothing else refers to them.
 
         Raises:
             RecordNotFoundError: no expense has that id.
         """
-        self._session.delete(self._require_model(expense_id))
+        model = self._require_model(expense_id)
+        # Items of a detailed purchase have no meaning without their expense.
+        self._session.query(ExpenseItemModel).filter(
+            ExpenseItemModel.expense_id == model.id
+        ).delete()
+        self._session.delete(model)
         self._session.flush()
 
     def count_by_payment_method(self, payment_method_id: int) -> int:

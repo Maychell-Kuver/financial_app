@@ -98,10 +98,18 @@ def br_to_date(text: str) -> date:
     """Parse a DD/MM/YYYY string into a ``date``.
 
     Raises ``ValueError`` with the offending value and expected format when the
-    text is malformed or names a day/month that is not a real calendar date.
+    text is malformed, the year does not have exactly four digits, or it names
+    a day/month that is not a real calendar date.
+
+    Example:
+        >>> br_to_date("15/12/2026")
+        datetime.date(2026, 12, 15)
     """
     parts = text.strip().split("/")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        raise _invalid_date(text)
+    # "15/12/206" used to be saved as the year 206, out of the year selector.
+    if len(parts[2]) != 4:
         raise _invalid_date(text)
 
     day, month, year = (int(part) for part in parts)

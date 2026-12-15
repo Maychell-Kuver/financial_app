@@ -17,6 +17,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from core.domain import ExpenseItem
 from core.services.expense_edit import EditScope
 
 from ui.appearance import EXPENSE_DIALOG_MIN_WIDTH
@@ -39,6 +40,7 @@ from ui.windows._expense_dialog_build import (
     DialogReferences,
     build_form,
 )
+from ui.windows._expense_dialog_items import apply_mode, set_items
 from ui.windows._expense_dialog_rateio import debtor_names_of, refresh_participants
 from ui.windows._expense_dialog_edit import (
     build_edit_draft,
@@ -51,7 +53,12 @@ from ui.windows._expense_form_memory import (
     capture_form,
 )
 
+from ui.windows.items_editor_dialog import ItemsEditorDialog
+
 from PySide6.QtWidgets import QDialog, QWidget
+
+# Opens the items window for the items chosen so far; None means it was cancelled.
+ItemsEditor = Callable[[list[ExpenseItem]], list[ExpenseItem] | None]
 
 
 def _load_references(session_factory: sessionmaker[Session]) -> DialogReferences:
@@ -92,6 +99,7 @@ class ExpenseDialog(QDialog):
         notify_skipped: Callable[[list[int]], None] | None = None,
         confirm_group: Callable[[int], bool] | None = None,
         memory: ExpenseFormMemory | None = None,
+        items_editor: ItemsEditor | None = None,
     ) -> None:
         """Build the form from the loaded references and wire the signals.
 
@@ -103,6 +111,12 @@ class ExpenseDialog(QDialog):
 
         ``memory`` (owned by the window) prefills a new expense from the last
         saved one and receives each new successful save; edit mode ignores it.
+        The mode (Simples/Detalhado) and the items are never remembered: a new
+        dialog always opens in Simples.
+
+        ``items_editor`` opens the "Adicionar itens" window for the items chosen
+        so far and returns the new list, or None when cancelled (tests inject a
+        fake so no modal opens; it defaults to ``ItemsEditorDialog``).
         """
         super().__init__(parent)
         self._session_factory = session_factory
@@ -115,6 +129,8 @@ class ExpenseDialog(QDialog):
         self._notify_skipped = notify_skipped or self._default_notify_skipped
         self._confirm_group = confirm_group or self._default_confirm_group
         self._memory = memory
+        self._items: list[ExpenseItem] = []
+        self._items_editor = items_editor or self._default_items_editor
         build_form(self, self._references)
         self.setMinimumWidth(EXPENSE_DIALOG_MIN_WIDTH)
         if installment_id is not None:
@@ -126,6 +142,26 @@ class ExpenseDialog(QDialog):
         self.refresh_preview()
         if self._edit_target is not None:
             lock_plan_fields(self)
+
+    @property
+    def items(self) -> list[ExpenseItem]:
+        """The items chosen so far (only used in detailed mode)."""
+        return list(self._items)
+
+    def _default_items_editor(self, items: list[ExpenseItem]) -> list[ExpenseItem] | None:
+        """Run the real items window; return its items when accepted, else None."""
+        editor = ItemsEditorDialog(self._session_factory, items, parent=self)
+        if editor.exec() == QDialog.DialogCode.Accepted:
+            return editor.items()
+        return None
+
+    def _on_items_clicked(self) -> None:
+        """Open the items window; keep the previous items when it is cancelled."""
+        chosen = self._items_editor(self.items)
+        if chosen is None:
+            return
+        set_items(self, chosen)
+        self.refresh_preview()
 
     def _enter_edit_mode(self, installment_id: int) -> None:
         """Load the clicked installment and prefill the form from it."""
@@ -154,6 +190,8 @@ class ExpenseDialog(QDialog):
     def _connect_signals(self) -> None:
         """Wire field changes to visibility, preview and the OK/Cancel buttons."""
         self.payment_method_combo.currentIndexChanged.connect(self._on_fields_changed)
+        self.mode_combo.currentIndexChanged.connect(self._on_fields_changed)
+        self.items_button.clicked.connect(self._on_items_clicked)
         self.category_combo.currentIndexChanged.connect(self.refresh_visibility)
         self.amount_edit.textChanged.connect(self.refresh_preview)
         # Date edits drive the competence month shown in the preview.
@@ -249,6 +287,7 @@ class ExpenseDialog(QDialog):
         self.debtor_label.setVisible(show_debtor)
         self.debtor_combo.setVisible(show_debtor)
         self._apply_installment_lock(visibility.lock_installments)
+        apply_mode(self)  # last: detailed mode hides the value-type selector again
 
     def _apply_split_visibility(self, allowed: bool) -> bool:
         """Show the Rateio rows; return whether a rateio is active.

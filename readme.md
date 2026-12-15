@@ -128,6 +128,7 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 ### Cadastros
 
 - Categorias (com flag `requires_debtor`), pessoas, formas de pagamento e cartões
+- **Itens** (menu Cadastros > Itens): janela com três abas, **Grupos**, **Subgrupos** e **Produtos**. Cadastrar, editar, desativar e reativar; não há exclusão. A migração já traz Dieta (Carne, Carboidrato, Verdura, Fruta), Besteira (Chocolate, Salgadinho, Refrigerante) e Limpeza (Geral). Um subgrupo pertence a um grupo e o nome é único dentro do grupo. Um produto tem nome único, família de unidade (massa, volume ou unidade) e o grupo e subgrupo padrão. Desativado, some das novas notas e continua nos gastos antigos. Grupos e subgrupos dos itens são independentes das categorias do gasto
 - **Categorias** (menu Cadastros > Categorias): cadastrar, editar o nome, desativar e reativar. Não há exclusão. A categoria **Devem** é builtin e não pode ser editada nem desativada. Categoria desativada some do combo de novos gastos e continua nos gastos e relatórios antigos
 
 ### Cartões
@@ -189,6 +190,18 @@ A tabela principal de gastos tem a coluna **Devedor**.
 ### Gasto recorrente
 
 No formulário de gasto, "Recorrente" = Sim mostra a quantidade de meses (2 a 60, padrão 12).
+
+### Gasto detalhado (itens da compra)
+
+O formulário tem o seletor **Modo**: **Simples** (o de sempre) ou **Detalhado**. No Detalhado, o botão "Adicionar itens" abre uma janela com a tabela de itens da compra e o "Total da nota".
+
+- Cada item tem **produto**, **quantidade**, **unidade**, **valor** (o total pago por aquele item, não o preço por kg ou por unidade), **grupo** e **subgrupo**. Escolher o produto já preenche a unidade, o grupo e o subgrupo, que podem ser trocados.
+- O **total do gasto é a soma dos itens**: o campo Valor fica somente leitura. A categoria do gasto (ex.: Mercado) continua obrigatória e é independente do grupo dos itens (ex.: Dieta).
+- **Unidades**: KG e G (massa), L e ML (volume), UN (contagem). A quantidade é guardada na menor unidade (g, ml ou un): 0,5 KG e 500 g são o mesmo valor, 500. Cada produto tem uma família de unidade e só aceita as unidades dela.
+- Parcelas, recorrência e divisão entre devedores continuam valendo, sobre o total da soma. Na recorrência, os itens são copiados em cada mês. No rateio, cada parte recebe uma fração proporcional de cada item (valor e quantidade) e os itens de cada parte somam exatamente o valor dela.
+- **Editar**: o duplo clique reabre o gasto detalhado com seus itens. Trocar os itens recalcula o valor e segue as mesmas perguntas de escopo da edição de valor. Os itens só mudam no gasto editado: parcelas e partes do rateio que o escopo não alcança não são alteradas. O modo (Simples/Detalhado) não muda na edição.
+- **Excluir** um gasto apaga também os itens. Apagar só algumas parcelas de um plano mantém os itens.
+- O formulário sempre abre em Simples, mesmo depois de salvar um gasto detalhado.
 
 ## Princípios de UX
 

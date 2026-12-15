@@ -19,11 +19,14 @@ from ui.dto import (
     PersonRef,
 )
 from ui.formatting import br_to_date, reais_str_to_centavos
+from core.services.expense_items import sum_items
+
 from ui.sorting import sorted_alphabetically
 from ui.viewmodels.expense_recurrence import (
     MAX_RECURRENCE_MONTHS,
     MIN_RECURRENCE_MONTHS,
 )
+from ui.windows._expense_dialog_items import attach_items_widgets, is_detailed
 from ui.windows._expense_dialog_rateio import (
     add_rateio_rows,
     attach_rateio_widgets,
@@ -48,6 +51,9 @@ _MODALITIES: tuple[tuple[str, str], ...] = (("Crédito", "credit"), ("Débito", 
 
 # Upper bound of the installments spin; a Vale locks it at 1 (see ExpenseDialog).
 MAX_INSTALLMENTS = 360
+
+# Oldest year a typed purchase/due date may have; "15/12/0206" is a typo.
+MIN_EXPENSE_YEAR = 2020
 
 # 'Recorrente' selector entries (first is the default) and the months default.
 _RECURRING_CHOICES: tuple[tuple[str, bool], ...] = (("Não", False), ("Sim", True))
@@ -161,6 +167,7 @@ def _attach_widgets(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
     """Create every widget and attach it to the dialog as a named attribute."""
     dialog.name_edit = QLineEdit(dialog)
     dialog.amount_edit = QLineEdit(dialog)
+    attach_items_widgets(dialog)
     dialog.installments_spin = QSpinBox(dialog)
     dialog.installments_spin.setRange(1, MAX_INSTALLMENTS)
     _attach_installment_mode_widgets(dialog)
@@ -188,7 +195,9 @@ def _lay_out_form(dialog: "ExpenseDialog") -> None:
     form = QFormLayout()
     dialog.form_layout = form  # rows are hidden whole via setRowVisible
     form.addRow("Nome", dialog.name_edit)
+    form.addRow("Modo", dialog.mode_combo)
     form.addRow("Valor (R$)", dialog.amount_edit)
+    form.addRow("Itens", dialog.items_button)
     form.addRow("Pessoa", dialog.person_combo)
     form.addRow("Categoria", dialog.category_combo)
     form.addRow("Forma de pagamento", dialog.payment_method_combo)
@@ -218,10 +227,18 @@ def build_form(dialog: "ExpenseDialog", refs: DialogReferences) -> None:
 
 
 def _parse_optional_date(text: str) -> date | None:
-    """Convert DD/MM/YYYY text to a date, or None when the field is blank."""
+    """Convert DD/MM/YYYY text to a date, or None when the field is blank.
+
+    Expense dates start in ``MIN_EXPENSE_YEAR``: an older year is a typo.
+    """
     if not text.strip():
         return None
-    return br_to_date(text)
+    parsed = br_to_date(text)
+    if parsed.year < MIN_EXPENSE_YEAR:
+        raise ValueError(
+            f"Data inválida: {text!r}. Use um ano a partir de {MIN_EXPENSE_YEAR}."
+        )
+    return parsed
 
 
 def _modality_of(dialog: "ExpenseDialog", payment_type: str) -> Literal["credit", "debit"] | None:
@@ -275,10 +292,17 @@ def draft_from_dialog(
     rateio = rateio_fields_of(dialog)
     # Recurring months are each 1/1, whatever the (hidden) installments spin says.
     total_installments = 1 if recurrence_months else dialog.installments_spin.value()
-    value_type = _value_type_of(dialog, total_installments)
+    detailed = is_detailed(dialog)
+    # A detailed purchase has no typed amount: its total is the sum of the items.
+    value_type = "total" if detailed else _value_type_of(dialog, total_installments)
+    total_amount = (
+        sum_items(dialog.items)
+        if detailed
+        else _full_total_of(dialog, value_type, total_installments)
+    )
     return ExpenseDraft(
         name=dialog.name_edit.text(),
-        total_amount=_full_total_of(dialog, value_type, total_installments),
+        total_amount=total_amount,
         ref_month=reference.month,
         ref_year=reference.year,
         person_id=dialog.person_combo.currentData(),
@@ -297,6 +321,8 @@ def draft_from_dialog(
         value_type=value_type,
         current_installment=1 if recurrence_months else _current_installment_of(dialog),
         recurrence_months=recurrence_months,
+        detailed=detailed,
+        items=list(dialog.items) if detailed else [],
     )
 
 

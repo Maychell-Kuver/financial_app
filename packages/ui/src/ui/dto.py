@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
+from core.domain import ExpenseItem
+
 
 @dataclass(frozen=True)
 class PersonRef:
@@ -238,6 +240,10 @@ class ExpenseDraft:
     # Rateio only: whether the owner (person_id) also holds a part. False splits
     # the bill among the debtors alone.
     split_include_owner: bool = True
+    # Detailed mode: the purchase has items and ``total_amount`` is their sum.
+    # In simple mode (the default) ``items`` is ignored and nothing is stored.
+    detailed: bool = False
+    items: list[ExpenseItem] = field(default_factory=list)
 
 
 @dataclass

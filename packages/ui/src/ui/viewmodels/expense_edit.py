@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from core.domain import Expense, Installment, Payment
+from core.domain import Expense, ExpenseItem, Installment, Payment
 from core.services.auto_payment import is_auto_paid
 from core.services.expense_edit import (
     EditPlan,
@@ -28,6 +28,7 @@ from core.services.expense_edit import (
 )
 
 from db.repositories import (
+    ExpenseItemRepository,
     ExpenseRepository,
     InstallmentRepository,
     PaymentRepository,
@@ -37,6 +38,7 @@ from db.repositories.errors import RecordNotFoundError
 from ui.dto import ExpenseDraft
 from ui.unit_of_work import unit_of_work
 from ui.viewmodels.expense_form import ExpenseFormViewModel
+from ui.viewmodels.expense_items_form import check_items_references
 from ui.viewmodels.expense_people_check import check_people
 from ui.viewmodels.expense_protection import protected_installment_ids, reference_of
 
@@ -54,6 +56,8 @@ class EditTarget:
     installment: Installment
     # Parts of the rateio the expense belongs to (itself included); 1 when alone.
     group_size: int = 1
+    # Items of a detailed purchase (empty for a simple one).
+    items: tuple[ExpenseItem, ...] = ()
 
     @property
     def is_plan(self) -> bool:
@@ -167,7 +171,8 @@ def _load_target(session: Session, installment_id: int) -> EditTarget:
     expense = ExpenseRepository(session).get(installment.expense_id)
     if expense is None:
         raise RecordNotFoundError("expense", installment.expense_id)
-    return EditTarget(expense, installment, _group_size(session, expense))
+    items = tuple(ExpenseItemRepository(session).list_by_expense(expense.id or 0))
+    return EditTarget(expense, installment, _group_size(session, expense), items)
 
 
 def _group_size(session: Session, expense: Expense) -> int:
@@ -208,6 +213,7 @@ def _validation_errors(
     if _people_changed(target.expense, draft):
         errors.extend(check_people(session, draft))
     errors.extend(_owner_clash_errors(session, target, draft))
+    errors.extend(check_items_references(session, draft))
     return errors
 
 
@@ -244,10 +250,23 @@ def _apply_edit(
     plan = _plan_for(target, installments, draft, scope, protected)
     expense = _updated_expense(target, draft, plan)
     ExpenseRepository(session).update(expense)
+    _replace_items(session, target, draft)
     _write_changes(session, plan.changes)
     _resync_payments(session, target, draft, expense, installments, protected, plan)
     _propagate_to_group(session, target, draft, expense, installments, plan)
     return EditResult(ok=True, skipped_numbers=list(plan.skipped_numbers))
+
+
+def _replace_items(session: Session, target: EditTarget, draft: ExpenseDraft) -> None:
+    """Swap the items of the edited expense when the form is in detailed mode.
+
+    Only the clicked expense is touched: in a rateio each part keeps the items
+    it was given, since a part's items add up to that part's own total.
+    """
+    if draft.detailed:
+        ExpenseItemRepository(session).replace_for_expense(
+            target.expense.id or 0, draft.items
+        )
 
 
 def _propagate_to_group(
