@@ -66,11 +66,15 @@ def test_a_category_without_items_has_no_groups(
     assert all(s.groups == () for s in report.slices if s.category_label != "Casa")
 
 
-def test_payment_method_grouping_has_no_groups(
+# Contract change (payment-method dropdown): these slices used to have no groups.
+# They now list their categories, but never item groups or subgroups.
+def test_payment_method_grouping_stops_at_the_category_level(
     session_factory: sessionmaker[Session],
 ) -> None:
     seed_casa(session_factory)
 
     report = month_report(session_factory, ReportGrouping.PAYMENT_METHOD)
 
-    assert report.slices and all(s.groups == () for s in report.slices)
+    groups = [g for s in report.slices for g in s.groups]
+    assert groups and {g.label for g in groups} == {"Casa"}
+    assert all(g.subgroups == () for g in groups)

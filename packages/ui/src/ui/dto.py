@@ -225,8 +225,9 @@ class CategorySlice:
     ``color_index`` is the category's position in the full category list (by
     id), so a category keeps its color across months whatever its ranking.
     ``groups`` is the dropdown of the report by category: the item groups of
-    its detailed purchases; empty when the category has none (or when the
-    report is grouped by payment method).
+    its detailed purchases; empty when the category has none. In the report
+    grouped by payment method it holds the method's categories instead (no
+    subgroups); the unused salary/Vale slices have none.
 
     Example:
         >>> CategorySlice("Mercado", 15_000, "R$ 150,00", "100,0%", 0).category_label

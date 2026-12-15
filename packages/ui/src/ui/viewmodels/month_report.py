@@ -39,6 +39,7 @@ from ui.viewmodels.household_budget import (
 from ui.viewmodels.payment_method_spending import (
     payment_color_index,
     payment_group_label,
+    totals_by_payment_and_category,
     totals_by_payment_method,
 )
 from ui.viewmodels.unused_amounts import unused_amount
@@ -180,15 +181,39 @@ class MonthReportViewModel:
         """Payment-method totals (card credit/debit apart), largest first."""
         methods = self._payment_methods
         totals = totals_by_payment_method(entries, methods)
+        by_category = totals_by_payment_and_category(entries, methods)
         ranked = sorted(totals.items(), key=lambda pair: -pair[1])
         return [
             _Item(
                 payment_group_label(group, methods),
                 amount,
                 payment_color_index(group, methods),
+                groups=self._category_groups(by_category[group]),
             )
             for group, amount in ranked
         ]
+
+    def _category_groups(self, by_category: dict[int, int]) -> tuple[GroupShare, ...]:
+        """One dropdown row per category of a payment slice, largest first.
+
+        The percent is of the slice total (not of the report). The dropdown
+        stops at the category: no item groups or subgroups.
+        """
+        rows = sorted(
+            (category_label(self._category_names, cid), cents)
+            for cid, cents in by_category.items()
+        )
+        rows.sort(key=lambda row: -row[1])  # stable: ties stay by name
+        shares = split_tenths_of_percent([cents for _, cents in rows])
+        return tuple(
+            GroupShare(
+                label,
+                cents,
+                centavos_to_reais_str(cents),
+                format_tenths_of_percent(share),
+            )
+            for (label, cents), share in zip(rows, shares)
+        )
 
     def _category_items(self, entries: list[SpendEntry]) -> list[_Item]:
         """Category totals, largest first, each with its group dropdown rows."""

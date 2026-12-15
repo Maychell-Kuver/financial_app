@@ -50,7 +50,8 @@ def test_switching_to_method_regroups_chart_and_legend(
     page.group_combo.setCurrentIndex(_BY_METHOD_INDEX)
 
     assert _slice_labels(page) == ["Pix", "Dinheiro"]
-    assert page.legend.item(0, 0).text() == "Pix"
+    # Contract change (payment-method dropdown): the row now carries the ▸ mark.
+    assert page.legend.item(0, 0).text() == "▸ Pix"
     assert page.legend.item(0, 1).text() == "R$ 75,00"
 
 

@@ -57,6 +57,26 @@ def totals_by_payment_method(
     return totals
 
 
+def totals_by_payment_and_category(
+    entries: list[SpendEntry], methods: list[PaymentMethodRef]
+) -> dict[PaymentGroup, dict[int, int]]:
+    """Sum the entry amounts per payment group and, inside it, per category id.
+
+    Feeds the category dropdown of each payment-method slice.
+
+    Example:
+        >>> totals_by_payment_and_category(entries, methods)
+        {PaymentGroup(method_id=1, modality=None): {10: 1500, 11: 200}}
+    """
+    card_ids = frozenset(m.id for m in methods if m.type == _CARD_TYPE)
+    totals: dict[PaymentGroup, dict[int, int]] = {}
+    for entry in entries:
+        by_category = totals.setdefault(_group_of(entry, card_ids), {})
+        category_id = entry.expense.category_id
+        by_category[category_id] = by_category.get(category_id, 0) + entry.amount
+    return totals
+
+
 def payment_group_label(group: PaymentGroup, methods: list[PaymentMethodRef]) -> str:
     """Name of the group: the method name plus the card modality, if any.
 

@@ -116,12 +116,19 @@ def test_switching_the_grouping_closes_every_dropdown(
     assert _names(page) == ["▸ Casa"]
 
 
-def test_payment_method_legend_has_no_dropdown(
+# Contract change (payment-method dropdown): this legend used to be flat ("Pix").
+# Each method now opens into its categories, and stops there.
+def test_payment_method_legend_opens_into_its_categories(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
     seed_casa(session_factory)
     page = _page(session_factory)
 
     page.group_combo.setCurrentIndex(_BY_METHOD_INDEX)
+    assert _names(page) == ["▸ Pix"]
 
-    assert _names(page) == ["Pix"]
+    _click(page, "▸ Pix")
+    assert _names(page) == ["▾ Pix", "      Casa"]
+
+    _click(page, "▾ Pix")
+    assert _names(page) == ["▸ Pix"]
