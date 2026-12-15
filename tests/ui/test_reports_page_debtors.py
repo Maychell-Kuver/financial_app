@@ -62,8 +62,8 @@ def test_table_lists_debtors_and_a_totals_row(
     page = _open_page(session_factory, 3)
 
     assert _rows(page) == [
-        ("Bruno", "R$ 300,00", "R$ 100,00", "R$ 200,00"),
-        ("Carla", "R$ 50,00", "R$ 0,00", "R$ 50,00"),
+        ("▸ Bruno", "R$ 300,00", "R$ 100,00", "R$ 200,00"),
+        ("▸ Carla", "R$ 50,00", "R$ 0,00", "R$ 50,00"),
         ("Total", "R$ 350,00", "R$ 100,00", "R$ 250,00"),
     ]
     assert page.debtor_empty_label.isHidden()
@@ -76,11 +76,11 @@ def test_changing_month_reloads_the_table(
     _owe(session_factory, "Bruno", 1_000, "b1", month=3)
     _owe(session_factory, "Carla", 2_000, "c1", month=4)
     page = _open_page(session_factory, 3)
-    assert [r[0] for r in _rows(page)][:1] == ["Bruno"]
+    assert [r[0] for r in _rows(page)][:1] == ["▸ Bruno"]
 
     page.selector.set_month(4)
 
-    assert [r[0] for r in _rows(page)][:1] == ["Carla"]
+    assert [r[0] for r in _rows(page)][:1] == ["▸ Carla"]
 
 
 def test_empty_month_shows_message_and_hides_table(
@@ -102,4 +102,4 @@ def test_reload_picks_up_new_debtor_expenses(
     _owe(session_factory, "Bruno", 1_000, "b1", month=8)
     page.reload()
 
-    assert _rows(page)[0][0] == "Bruno"
+    assert _rows(page)[0][0] == "▸ Bruno"

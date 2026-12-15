@@ -74,11 +74,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump of ui so a typed date needs a four-digit year and expense
 # dates start in 2020 ("15/12/206" was saved as the year 206),
 # plus a MINOR bump of ui for the category report dropdown (group and subgroup
-# totals of the detailed purchases).
+# totals of the detailed purchases),
+# plus a MINOR bump of ui for the per-debtor expenses dropdown in the Relatórios
+# debtor table.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.16.0",
     "packages/db/pyproject.toml": "0.16.0",
-    "packages/ui/pyproject.toml": "0.43.0",
+    "packages/ui/pyproject.toml": "0.44.0",
     "apps/desktop/pyproject.toml": "0.14.1",
 }
 

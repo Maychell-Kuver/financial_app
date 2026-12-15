@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from core.domain import Expense, Installment
+
 from db.repositories import ExpenseRepository, InstallmentRepository, PaymentRepository
 
 from ui.formatting import centavos_to_reais_str
@@ -19,9 +21,58 @@ _UNKNOWN_DEBTOR_LABEL = "Sem nome"
 _TOTALS_LABEL = "Total"
 
 
+def _expense_label(expense: Expense, installment: Installment) -> str:
+    """The expense name, plus ``number/total`` when it is a plan of several installments.
+
+    Example:
+        >>> _expense_label(airbnb_in_5, second_installment)
+        'Airbnb 2/5'
+    """
+    if expense.total_installments <= 1:
+        return expense.name
+    return f"{expense.name} {installment.number}/{expense.total_installments}"
+
+
+@dataclass(frozen=True)
+class DebtorExpenseRow:
+    """One expense (an installment of the month) listed under a debtor.
+
+    ``label`` is the expense name, plus ``number/total`` for a plan.
+
+    Example:
+        >>> DebtorExpenseRow.build("Airbnb 2/5", 30_000, 10_000).open_display
+        'R$ 200,00'
+    """
+
+    label: str
+    total_cents: int
+    paid_cents: int
+    open_cents: int
+    total_display: str
+    paid_display: str
+    open_display: str
+
+    @classmethod
+    def build(cls, label: str, total: int, paid: int) -> "DebtorExpenseRow":
+        """Create a row; the open amount is ``total - paid``."""
+        open_cents = total - paid
+        return cls(
+            label,
+            total,
+            paid,
+            open_cents,
+            centavos_to_reais_str(total),
+            centavos_to_reais_str(paid),
+            centavos_to_reais_str(open_cents),
+        )
+
+
 @dataclass(frozen=True)
 class DebtorRow:
     """One table row: a debtor (or the totals) with centavos and display texts.
+
+    ``expenses`` are what the debtor owes in the month (empty for the totals
+    row); ``debtor_id`` identifies the person (None for the totals row).
 
     Example:
         >>> DebtorRow.build("Bruno", 30_000, 10_000).open_display
@@ -35,9 +86,18 @@ class DebtorRow:
     total_display: str
     paid_display: str
     open_display: str
+    debtor_id: int | None = None
+    expenses: tuple[DebtorExpenseRow, ...] = ()
 
     @classmethod
-    def build(cls, name: str, total: int, paid: int) -> "DebtorRow":
+    def build(
+        cls,
+        name: str,
+        total: int,
+        paid: int,
+        debtor_id: int | None = None,
+        expenses: tuple[DebtorExpenseRow, ...] = (),
+    ) -> "DebtorRow":
         """Create a row; the open amount is ``total - paid``."""
         open_cents = total - paid
         return cls(
@@ -48,6 +108,8 @@ class DebtorRow:
             centavos_to_reais_str(total),
             centavos_to_reais_str(paid),
             centavos_to_reais_str(open_cents),
+            debtor_id,
+            expenses,
         )
 
 
@@ -72,19 +134,25 @@ class DebtorReportViewModel:
         self._person_names = person_names
 
     def report_for_period(self, year: int, month: int) -> DebtorReport:
-        """Return total / paid / open per debtor for the competence month."""
-        totals, paid = self._sum_by_debtor(year, month)
-        rows = [
-            DebtorRow.build(self._name_of(debtor_id), totals[debtor_id], paid[debtor_id])
-            for debtor_id in totals
-        ]
+        """Return total / paid / open per debtor, with the expenses behind each."""
+        by_debtor = self._expenses_by_debtor(year, month)
+        rows = [self._debtor_row(debtor_id, items) for debtor_id, items in by_debtor.items()]
         rows.sort(key=lambda row: -row.open_cents)
         return DebtorReport(rows=rows, totals=self._totals_row(rows))
 
-    def _sum_by_debtor(
+    def _debtor_row(self, debtor_id: int, items: list[DebtorExpenseRow]) -> DebtorRow:
+        """One debtor's row: the sums of its expenses, which go biggest-open first."""
+        ordered = sorted(items, key=lambda item: (-item.open_cents, item.label))
+        total = sum(item.total_cents for item in ordered)
+        paid = sum(item.paid_cents for item in ordered)
+        return DebtorRow.build(
+            self._name_of(debtor_id), total, paid, debtor_id, tuple(ordered)
+        )
+
+    def _expenses_by_debtor(
         self, year: int, month: int
-    ) -> tuple[dict[int, int], dict[int, int]]:
-        """Return (total, paid) in centavos keyed by debtor id."""
+    ) -> dict[int, list[DebtorExpenseRow]]:
+        """The month's installments of expenses with a debtor, keyed by debtor id."""
         installments = InstallmentRepository(self._session).list_by_reference_period(
             year, month
         )
@@ -93,17 +161,16 @@ class DebtorReportViewModel:
         paid_by_installment = PaymentRepository(self._session).total_paid_for_installments(
             [inst.id for inst in installments if inst.id is not None]
         )
-        totals: dict[int, int] = {}
-        paid: dict[int, int] = {}
+        grouped: dict[int, list[DebtorExpenseRow]] = {}
         for inst in installments:
             expense = expenses.get(inst.expense_id)
             if expense is None or expense.debtor_id is None:
                 continue
-            debtor_id = expense.debtor_id
-            totals[debtor_id] = totals.get(debtor_id, 0) + inst.amount
-            capped = min(paid_by_installment.get(inst.id, 0), inst.amount)
-            paid[debtor_id] = paid.get(debtor_id, 0) + capped
-        return totals, paid
+            # An overpayment never makes the open amount negative.
+            paid = min(paid_by_installment.get(inst.id, 0), inst.amount)
+            row = DebtorExpenseRow.build(_expense_label(expense, inst), inst.amount, paid)
+            grouped.setdefault(expense.debtor_id, []).append(row)
+        return grouped
 
     def _name_of(self, debtor_id: int) -> str:
         """Name of the person, or a placeholder when the id is unknown."""

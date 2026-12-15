@@ -5,12 +5,9 @@ its name; its parts, listed under it when expanded, are indented and show who
 holds each part in the Pessoa column (the owner's part too).
 """
 
+from ui.disclosure import CHILD_INDENT, COLLAPSED_MARK, EXPANDED_MARK
 from ui.dto import InstallmentRow
 from ui.expense_grouping import GroupKey, group_key, is_summary
-
-COLLAPSED_MARK = "▸ "
-EXPANDED_MARK = "▾ "
-CHILD_INDENT = "      "
 
 
 def name_text(row: InstallmentRow, expanded: set[GroupKey]) -> str:

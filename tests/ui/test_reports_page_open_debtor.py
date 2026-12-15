@@ -51,4 +51,4 @@ def test_debtor_table_still_shows_total_paid_and_open(
     page = _open_page(session_factory)
 
     row = [page.debtor_table.item(0, c).text() for c in range(4)]
-    assert row == ["Cabuei", "R$ 361,20", "R$ 185,00", "R$ 176,20"]
+    assert row == ["▸ Cabuei", "R$ 361,20", "R$ 185,00", "R$ 176,20"]

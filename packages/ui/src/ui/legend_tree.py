@@ -12,7 +12,7 @@ Keys use the category label (unique among categories) instead of an id because
 from dataclasses import dataclass
 
 from ui.dto import CategorySlice, GroupShare
-from ui.windows._expense_row_text import CHILD_INDENT, COLLAPSED_MARK, EXPANDED_MARK
+from ui.disclosure import CHILD_INDENT, COLLAPSED_MARK, EXPANDED_MARK
 
 LegendKey = tuple[str, ...]  # ("cat", category) or ("grp", category, group)
 
