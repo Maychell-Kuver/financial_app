@@ -1,7 +1,7 @@
 """ReportsPage — the "Relatórios" tab: spending per category as a donut.
 
-Has its own ``MonthSelector`` (starting on the current month), an "Agrupar por"
-combo (category, the default, or payment method), a ``DonutChart``
+Has its own ``MonthSelector`` (starting on the current month), a report-type tab
+bar (category, the default, payment method or creditor), a ``DonutChart``
 and a legend table (category or method, amount, percent). Besides the categories the
 donut shows the unused part of the family salary and of the Vale (blue
 slices). A checkbox decides whether bills with a debtor count as spent in
@@ -35,11 +35,11 @@ from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDateEdit,
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QTabBar,
     QTableWidgetItem,
     QToolButton,
     QVBoxLayout,
@@ -59,7 +59,6 @@ _GROUP_OPTIONS = (
     ("Método de pagamento", ReportGrouping.PAYMENT_METHOD, "Método"),
     ("Quem devo (em aberto)", ReportGrouping.CREDITOR, "Credor"),
 )
-GROUP_LABEL_TEXT = "Agrupar por"
 _SWATCH_SIZE = 14
 _WARNING_STYLE = "color: #c0392b; font-weight: bold;"
 
@@ -89,7 +88,7 @@ class ReportsPage(QWidget):
         self._slices: list[CategorySlice] = []
         self._legend_rows: list[LegendRow] = []
         self.selector = MonthSelector(self)
-        self.group_combo = self._build_group_combo()
+        self.group_tabs = self._build_group_tabs()
         self.consider_debtors_check = QCheckBox(DEBTORS_CHECK_TEXT, self)
         self.warning_label = self._build_warning_label()
         self.chart = DonutChart(self)
@@ -102,7 +101,7 @@ class ReportsPage(QWidget):
         self.selector.period_changed.connect(self._reload_period)
         self.legend.cellClicked.connect(self._on_legend_clicked)
         self.consider_debtors_check.toggled.connect(self.reload)
-        self.group_combo.currentIndexChanged.connect(self._on_grouping_changed)
+        self.group_tabs.currentChanged.connect(self._on_grouping_changed)
         self.mark_paid_button.clicked.connect(self._mark_selected_paid)
         self._apply_grouping_controls()
         self.reload()
@@ -118,21 +117,23 @@ class ReportsPage(QWidget):
         self.mark_paid_button = QToolButton(self)
         self.mark_paid_button.setText(MARK_PAID_TEXT)
 
-    def _build_group_combo(self) -> QComboBox:
-        """Create the "Agrupar por" combo, keyed by ``ReportGrouping``."""
-        combo = QComboBox(self)
+    def _build_group_tabs(self) -> QTabBar:
+        """Create the report-type tab bar, each tab keyed by its ``ReportGrouping``."""
+        tabs = QTabBar(self)
+        tabs.setExpanding(False)
+        tabs.setDrawBase(False)
         options = sorted_alphabetically(_GROUP_OPTIONS, label=lambda option: option[0])
         for text, grouping, _header in options:
-            combo.addItem(text, grouping)
-        return combo
+            tabs.setTabData(tabs.addTab(text), grouping)
+        return tabs
 
     def _grouping(self) -> ReportGrouping:
-        """The grouping currently chosen in the combo."""
-        return self.group_combo.currentData()
+        """The grouping currently chosen in the tab bar."""
+        return self.group_tabs.tabData(self.group_tabs.currentIndex())
 
     def _on_grouping_changed(self) -> None:
-        """Slot for the combo: relabel the legend's first column and reload."""
-        # Looked up by grouping, not by position: the combo is sorted A-Z.
+        """Slot for the tab bar: relabel the legend's first column and reload."""
+        # Looked up by grouping, not by position: the tabs are sorted A-Z.
         header = next(h for _, grouping, h in _GROUP_OPTIONS if grouping == self._grouping())
         self.legend.setHorizontalHeaderItem(0, QTableWidgetItem(header))
         self.legend.fit_columns()
@@ -175,8 +176,8 @@ class ReportsPage(QWidget):
         body.addWidget(self.chart, 3)
         body.addWidget(self.legend, 2)
         group_row = QHBoxLayout()
-        group_row.addWidget(QLabel(GROUP_LABEL_TEXT, self))
-        group_row.addWidget(self.group_combo, 1)
+        group_row.addWidget(self.group_tabs)
+        group_row.addStretch(1)
         layout = QVBoxLayout(self)
         layout.addWidget(self.selector)
         layout.addLayout(group_row)

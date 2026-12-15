@@ -18,13 +18,20 @@ SessionFactory = sessionmaker[Session]
 GROUPING_TEXT = "Quem devo (em aberto)"
 
 
+def _tab_index(page: ReportsPage, text: str) -> int:
+    for index in range(page.group_tabs.count()):
+        if page.group_tabs.tabText(index) == text:
+            return index
+    return -1
+
+
 def _page(session_factory: SessionFactory, month: int = 2) -> ReportsPage:
     page = ReportsPage(session_factory=session_factory)
     page.selector.year_spin.setValue(2037)
     page.selector.set_month(month)
-    index = page.group_combo.findText(GROUPING_TEXT)
+    index = _tab_index(page, GROUPING_TEXT)
     assert index >= 0, f"grouping {GROUPING_TEXT!r} not offered"
-    page.group_combo.setCurrentIndex(index)
+    page.group_tabs.setCurrentIndex(index)
     return page
 
 
@@ -39,12 +46,12 @@ def _slice_labels(page: ReportsPage) -> list[str]:
     return [s.label() for s in page.chart.series.slices()]
 
 
-def test_combo_offers_the_creditor_grouping_last(
+def test_tabs_offer_the_creditor_grouping_last(
     qt_app: object, session_factory: SessionFactory
 ) -> None:
     page = ReportsPage(session_factory=session_factory)
 
-    items = [page.group_combo.itemText(i) for i in range(page.group_combo.count())]
+    items = [page.group_tabs.tabText(i) for i in range(page.group_tabs.count())]
 
     assert items == ["Categoria", "Método de pagamento", GROUPING_TEXT]
 
@@ -107,10 +114,10 @@ def test_pay_controls_show_only_in_the_creditor_grouping(
     page = ReportsPage(session_factory=session_factory)
     assert page.mark_paid_button.isHidden() and page.pay_date_edit.isHidden()
 
-    page.group_combo.setCurrentIndex(page.group_combo.findText(GROUPING_TEXT))
+    page.group_tabs.setCurrentIndex(_tab_index(page, GROUPING_TEXT))
     assert not page.mark_paid_button.isHidden() and not page.pay_date_edit.isHidden()
 
-    page.group_combo.setCurrentIndex(0)
+    page.group_tabs.setCurrentIndex(0)
     assert page.mark_paid_button.isHidden() and page.pay_date_edit.isHidden()
 
 
@@ -149,7 +156,7 @@ def test_other_groupings_keep_the_legend_unselectable(
     page = ReportsPage(session_factory=session_factory)
 
     assert page.legend.selectionMode() == QAbstractItemView.SelectionMode.NoSelection
-    page.group_combo.setCurrentIndex(page.group_combo.findText(GROUPING_TEXT))
+    page.group_tabs.setCurrentIndex(_tab_index(page, GROUPING_TEXT))
     assert page.legend.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
-    page.group_combo.setCurrentIndex(0)
+    page.group_tabs.setCurrentIndex(0)
     assert page.legend.selectionMode() == QAbstractItemView.SelectionMode.NoSelection

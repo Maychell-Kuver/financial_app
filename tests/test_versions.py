@@ -80,11 +80,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a MINOR bump of ui for editing an item in the items window,
 # plus a MINOR bump of ui for the payment-method report dropdown (categories),
 # plus a MINOR bump of core/db/ui for debts to a person (creditor role, payment
-# info, the "Em aberto" report and marking installments as paid).
+# info, the "Em aberto" report and marking installments as paid),
+# plus a MINOR bump of ui for the report type tab bar replacing the "Agrupar por" combo.
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.17.0",
     "packages/db/pyproject.toml": "0.17.0",
-    "packages/ui/pyproject.toml": "0.47.0",
+    "packages/ui/pyproject.toml": "0.48.0",
     "apps/desktop/pyproject.toml": "0.14.1",
 }
 

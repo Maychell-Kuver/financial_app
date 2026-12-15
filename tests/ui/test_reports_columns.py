@@ -23,6 +23,11 @@ def _page(session_factory: sessionmaker[Session]) -> ReportsPage:
     return page
 
 
+def _tab_index(page: ReportsPage, text: str) -> int:
+    """Index of the report-type tab labelled ``text``."""
+    return next(i for i in range(page.group_tabs.count()) if page.group_tabs.tabText(i) == text)
+
+
 def test_debtor_table_is_a_content_fit_table(
     qt_app: object, session_factory: sessionmaker[Session]
 ) -> None:
@@ -74,7 +79,7 @@ def test_legend_refits_when_the_grouping_changes_its_header(
     page = _page(session_factory)
     by_category = page.legend.columnWidth(0)
 
-    page.group_combo.setCurrentIndex(page.group_combo.findText("Método de pagamento"))
+    page.group_tabs.setCurrentIndex(_tab_index(page, "Método de pagamento"))
 
     header_text = page.legend.horizontalHeaderItem(0).text()
     assert header_text == "Método"

@@ -109,9 +109,9 @@ navegação na parte de baixo. Abrir Relatórios relê os dados.
 Rosquinha dos gastos do mês de competência, com legenda (nome, valor e percentual) e seletor de
 mês/ano próprio. Os percentuais somam sempre 100,0%.
 
-- **Agrupar por**: **Categoria** (padrão) ou **Método de pagamento**. No método, o cartão se divide
-  em duas fatias, crédito e débito (ex.: "Nubank (crédito)"). Pix, dinheiro, boleto e Vale não
-  têm essa divisão. Trocar o agrupamento fecha os dropdowns abertos
+- **Tipo de relatório** (abas no topo da tela): **Categoria** (padrão) ou **Método de pagamento**.
+  No método, o cartão se divide em duas fatias, crédito e débito (ex.: "Nubank (crédito)"). Pix,
+  dinheiro, boleto e Vale não têm essa divisão. Trocar de aba fecha os dropdowns abertos
 - **Fatias azuis**: parte do salário da família ainda não usada e, para cada Vale, a parte da
   recarga ainda não usada. O gasto pago com um Vale sai só desse Vale; o resto sai só do salário.
   Se o gasto passa do orçamento, a fatia some e aparece um aviso em vermelho ("Gastos acima do
@@ -128,7 +128,7 @@ mês/ano próprio. Os percentuais somam sempre 100,0%.
     sem grupos nem subgrupos. As fatias azuis não abrem
 - **Por devedor**: tabela abaixo da rosquinha com Total, Pago e Em aberto de cada devedor no mês,
   mais a linha de totais; cada devedor abre a lista dos seus gastos. Gastos sem devedor ficam de fora
-- **Quem devo (em aberto)**: terceira opção de "Agrupar por". A rosca mostra uma fatia por credor, com o que falta
+- **Quem devo (em aberto)**: terceira aba do tipo de relatório. A rosca mostra uma fatia por credor, com o que falta
   pagar na competência do mês selecionado (como os outros agrupamentos; sem as fatias azuis de salário/Vale). Clicar
   no credor abre o texto "Como pagar" e as parcelas em aberto. Selecione uma parcela, escolha a data do pagamento e
   clique em "Marcar paga". Para desfazer, use "Desfazer pagamento" no menu de contexto da lista de gastos

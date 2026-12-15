@@ -110,8 +110,8 @@ def test_switching_the_grouping_closes_every_dropdown(
     page = _page(session_factory)
     _click(page, "▸ Casa")
 
-    page.group_combo.setCurrentIndex(_BY_METHOD_INDEX)
-    page.group_combo.setCurrentIndex(0)
+    page.group_tabs.setCurrentIndex(_BY_METHOD_INDEX)
+    page.group_tabs.setCurrentIndex(0)
 
     assert _names(page) == ["▸ Casa"]
 
@@ -124,7 +124,7 @@ def test_payment_method_legend_opens_into_its_categories(
     seed_casa(session_factory)
     page = _page(session_factory)
 
-    page.group_combo.setCurrentIndex(_BY_METHOD_INDEX)
+    page.group_tabs.setCurrentIndex(_BY_METHOD_INDEX)
     assert _names(page) == ["▸ Pix"]
 
     _click(page, "▸ Pix")
