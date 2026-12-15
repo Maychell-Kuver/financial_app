@@ -85,16 +85,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # plus a PATCH bump of ui so the expenses table re-reads when returning to Gastos
 # (a payment made in Relatórios stayed "Pendente"),
 # plus a MINOR bump of ui for changing the status of several selected expenses
-# (buttons above the table, rateio summary pays every part) and in the edit dialog.
+# (buttons above the table, rateio summary pays every part) and in the edit dialog,
+# plus a MINOR bump of desktop for the v0.15.0 release build (Windows onedir exe).
 EXPECTED_PYPROJECT_VERSIONS: dict[str, str] = {
     "packages/core/pyproject.toml": "0.17.0",
     "packages/db/pyproject.toml": "0.17.0",
     "packages/ui/pyproject.toml": "0.49.0",
-    "apps/desktop/pyproject.toml": "0.14.1",
+    "apps/desktop/pyproject.toml": "0.15.0",
 }
 
 DESKTOP_INIT = "apps/desktop/src/desktop/__init__.py"
-DESKTOP_EXPECTED_VERSION = "0.14.1"
+DESKTOP_EXPECTED_VERSION = "0.15.0"
 
 
 def _read_pyproject_version(relative_path: str) -> str:
