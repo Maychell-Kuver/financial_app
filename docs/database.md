@@ -136,6 +136,7 @@ CREATE TABLE voucher_recharge_term (
 CREATE TABLE expense (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     group_id           INTEGER,            -- gastos irmãos da mesma compra dividida
+    recurrence_id      INTEGER,            -- gastos mensais da mesma compra recorrente (migração 011)
     name               TEXT    NOT NULL,   -- nome do gasto ('Mercado', 'Luz'...)
     total_amount       INTEGER NOT NULL,   -- valor da parte, em centavos
     purchase_date      TEXT,              -- data de compra (ISO, opcional)
@@ -158,7 +159,9 @@ CREATE TABLE installment (
     expense_id INTEGER NOT NULL REFERENCES expense(id),
     number     INTEGER NOT NULL,   -- número da parcela (1, 2, ..., N)
     amount     INTEGER NOT NULL,   -- valor em centavos
-    due_date   TEXT    NOT NULL    -- vencimento ISO (YYYY-MM-DD)
+    due_date   TEXT    NOT NULL,   -- vencimento ISO (YYYY-MM-DD)
+    reference_month INTEGER NOT NULL,  -- mês de competência da parcela (migração 002)
+    reference_year  INTEGER NOT NULL   -- ano de competência da parcela (migração 002)
 );
 
 -- ============================================================
@@ -228,6 +231,8 @@ CREATE INDEX idx_expense_period        ON expense     (ref_year, ref_month);
 CREATE INDEX idx_expense_person        ON expense     (person_id);
 CREATE INDEX idx_expense_debtor        ON expense     (debtor_id);
 CREATE INDEX idx_expense_group         ON expense     (group_id);
+CREATE INDEX idx_expense_recurrence    ON expense     (recurrence_id);
+CREATE INDEX idx_installment_reference ON installment (reference_year, reference_month);
 CREATE INDEX idx_installment_expense   ON installment (expense_id);
 CREATE INDEX idx_installment_due       ON installment (due_date);
 CREATE INDEX idx_payment_installment   ON payment     (installment_id);
@@ -314,6 +319,7 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
 |---|---|---|---|
 | `id` | INTEGER | PK, AUTOINCREMENT | Identificador |
 | `group_id` | INTEGER | NULL permitido | Liga gastos irmãos de uma mesma compra dividida |
+| `recurrence_id` | INTEGER | NULL permitido | Liga os gastos mensais de uma compra recorrente (migração 011). Gastos anteriores à migração ficam NULL e se comportam como gastos simples ao excluir |
 | `name` | TEXT | NOT NULL | Nome do gasto |
 | `total_amount` | INTEGER | NOT NULL | Valor da parte, em **centavos** |
 | `purchase_date` | TEXT | ISO, opcional | Data em que a compra foi feita |
@@ -335,6 +341,8 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
 | `number` | INTEGER | NOT NULL | Número da parcela (1, 2, …, N) |
 | `amount` | INTEGER | NOT NULL | Valor da parcela em centavos |
 | `due_date` | TEXT | NOT NULL, ISO | Data de vencimento (YYYY-MM-DD) |
+| `reference_month` | INTEGER | NOT NULL | Mês de competência em que a parcela é listada e entra nos relatórios. Sem valor na inserção, vale o mês de `due_date` (regra dos gastos fora do crédito) |
+| `reference_year` | INTEGER | NOT NULL | Ano de competência, com a mesma regra |
 
 ### 4.7 `payment` (pagamento)
 
@@ -375,7 +383,7 @@ UNIQUE (`voucher_card_id`, `valid_from_year`, `valid_from_month`). Para um mês,
    já ganham um `payment` do valor total. Pix à vista também; pix parcelado paga só a parcela do mês de
    referência. `boleto` e crédito nunca nascem pagos (`core.services.auto_payment`, migração 007).
 2.2. **Compra recorrente**: de 2 a 60 meses. Cada mês é um `expense` 1/1 independente (não usa `group_id`
-   nem parcelas), com o dia limitado a 28.
+   nem parcelas), com o dia limitado a 28. Os gastos da mesma série compartilham `recurrence_id`.
 3. **Valores sempre em centavos** — conversão para reais apenas na exibição (`amount / 100.0`).
 4. **ref_month / ref_year** representam o mês de competência informado pelo usuário,
    independente do `due_date` da parcela.

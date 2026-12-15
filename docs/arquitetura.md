@@ -273,4 +273,20 @@ atual está em `docs/database.md`.
 - **Compra recorrente**: N gastos 1/1 independentes, um por mês (2 a 60). Não é parcelamento e
   não aceita divisão entre devedores.
 - **UI**: a janela abre maximizada, com barra de menu (`Gastos > Lançar gasto`;
-  `Cadastros > Cartões / Vales / Pessoas`). A tabela principal tem a coluna Devedor.
+  `Cadastros > Cartões / Vales / Pessoas / Categorias / Itens`) e duas páginas, Gastos e
+  Relatórios, trocadas por uma barra de navegação embaixo. A tabela principal tem a coluna Devedor.
+- **Categorias** (migração 010): coluna `active`; categoria desativada some dos novos gastos e
+  continua no histórico. A categoria builtin "Devem" não se edita nem se desativa.
+- **Recorrência** (migração 011): `expense.recurrence_id` liga os gastos mensais de uma série, para
+  a exclusão perguntar o escopo (só este ou este e os seguintes).
+- **Gasto detalhado** (migração 012): itens do gasto (`expense_item`) com produto, quantidade na
+  menor unidade, valor e classificação grupo > subgrupo (`item_group`, `item_subgroup`, `product`),
+  independente da categoria. O total do gasto é a soma dos itens.
+- **Edição de gasto**: duplo clique abre o formulário preenchido; campos do gasto valem para todas
+  as parcelas e valor/vencimento valem para a parcela clicada ou para ela e as seguintes
+  (`core.services.expense_edit`).
+- **Relatórios**: rosquinha do mês de competência, agrupada por categoria ou por forma de
+  pagamento (cartão separa crédito e débito), com fatias azuis de salário e Vale não usados. A
+  legenda abre em dropdown: por categoria, grupos e subgrupos de itens; por forma de pagamento,
+  as categorias da forma (valor e percentual sobre o total dela, sem grupos). Tabela "Por devedor"
+  com dropdown dos gastos de cada devedor. Veja `readme.md` (seção Relatórios).

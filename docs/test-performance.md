@@ -3,7 +3,8 @@
 Medições de `uv run pytest` na máquina de desenvolvimento (Windows, PowerShell 5.1).
 
 > Os números das seções abaixo foram medidos na época da migração 005 (868 testes) e ficam como
-> histórico. Em 04/12/2026, com as migrações até a 009: **1207 testes em ~20s** (padrão, perfil `dev` + xdist).
+> histórico. Medição mais recente (migrações até a 012, ui 0.46.0): **2317 testes em ~31s**
+> (padrão, perfil `dev` + xdist). Antes: 1207 testes em ~20s em 04/12/2026, com as migrações até a 009.
 
 ## Baseline (antes da otimização)
 

@@ -72,9 +72,11 @@ O **core nunca importa Qt nem SQLAlchemy** — regras de negócio testadas com o
 
 ## Modelo de dados (resumo)
 
-Nove tabelas: `person`, `category`, `payment_method`, `card`, `voucher_card`, `voucher_recharge_term`, `expense`, `installment`, `payment`.
+Treze tabelas: `person`, `category`, `payment_method`, `card`, `voucher_card`, `voucher_recharge_term`, `expense`, `installment`, `payment`, `item_group`, `item_subgroup`, `product`, `expense_item`.
 
-- `expense` é o registro central; cada compra gera uma ou mais parcelas em `installment`.
+- `expense` é o registro central; cada compra gera uma ou mais parcelas em `installment`. `installment.reference_month/year` guardam o mês de competência da parcela (no crédito, pode diferir do mês do vencimento).
+- `expense.recurrence_id` liga os gastos mensais de uma compra recorrente.
+- `expense_item` guarda os itens de um gasto detalhado, ligados a `product` e ao par `item_group` > `item_subgroup`.
 - Pagamentos vão para `payment` (suporta quitação parcial em múltiplas etapas).
 - `card` é subtipo 1:1 de `payment_method` — colunas de fechamento/vencimento ficam em `card`.
 - `voucher_card` é subtipo 1:1 de `payment_method` (tipo `voucher`, o Vale). A recarga fica em `voucher_recharge_term`: valor e dia valem a partir de um mês/ano, com uma linha por mudança (nunca uma por mês).
@@ -99,12 +101,34 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 
 ## Telas (janela única, master-detail)
 
-### Dashboard (aba inicial)
+A janela tem duas páginas, **Gastos** (abre primeiro) e **Relatórios**, trocadas pela barra de
+navegação na parte de baixo. Abrir Relatórios relê os dados.
 
-- Total previsto, pago e em aberto do mês
-- Gráfico de barras: gastos por mês
-- Gráfico de pizza: gastos por categoria
-- Resumo de dívidas por devedor
+### Relatórios
+
+Rosquinha dos gastos do mês de competência, com legenda (nome, valor e percentual) e seletor de
+mês/ano próprio. Os percentuais somam sempre 100,0%.
+
+- **Agrupar por**: **Categoria** (padrão) ou **Método de pagamento**. No método, o cartão se divide
+  em duas fatias, crédito e débito (ex.: "Nubank (crédito)"). Pix, dinheiro, boleto e Vale não
+  têm essa divisão. Trocar o agrupamento fecha os dropdowns abertos
+- **Fatias azuis**: parte do salário da família ainda não usada e, para cada Vale, a parte da
+  recarga ainda não usada. O gasto pago com um Vale sai só desse Vale; o resto sai só do salário.
+  Se o gasto passa do orçamento, a fatia some e aparece um aviso em vermelho ("Gastos acima do
+  salário em R$ …"). Orçamento 0 não gera fatia nem aviso. A caixa "Considerar o que devem no
+  cálculo de dinheiro/vale não usado?" decide se os gastos com devedor entram nesse desconto
+- **Devedores**: as partes de devedor entram nas fatias só pelo valor em aberto; o que o devedor
+  já pagou sai do gráfico
+- **Dropdown da legenda** (clique na linha com ▸/▾):
+  - por **Categoria**: a categoria abre os grupos de itens das compras detalhadas e cada grupo abre
+    seus subgrupos. Categoria sem compra detalhada não abre. "Sem itens detalhados" soma os gastos
+    simples da categoria
+  - por **Método de pagamento**: a forma de pagamento abre as suas categorias, com o valor e o
+    percentual sobre o total daquela forma (somam 100,0% dentro dela). Para no nível de categoria,
+    sem grupos nem subgrupos. As fatias azuis não abrem
+- **Por devedor**: tabela abaixo da rosquinha com Total, Pago e Em aberto de cada devedor no mês,
+  mais a linha de totais; cada devedor abre a lista dos seus gastos. Gastos sem devedor ficam de fora
+- Sem gastos no mês aparece "Sem gastos no período"
 
 ### Gastos
 
@@ -134,7 +158,7 @@ Veja o detalhamento completo em [`docs/database.md`](docs/database.md).
 ### Cartões
 
 A janela principal abre maximizada e tem uma barra de menu: **Gastos** > Lançar gasto e
-**Cadastros** > Cartões, Vales e Pessoas. **Cadastros > Cartões** abre a
+**Cadastros** > Cartões, Vales, Pessoas, Categorias e Itens. **Cadastros > Cartões** abre a
 lista de cartões cadastrados (ordenada por apelido, sem distinguir maiúsculas de minúsculas).
 Ao fechar a janela, a tabela de gastos do período é recarregada.
 
